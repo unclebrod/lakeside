@@ -1,0 +1,13 @@
+.vscode
+# Ignore all pycache directories
+__pycache__/
+# Ignore all marimo directories
+__marimo__/
+# Ignore egg-info directories
+*.egg-info/
+output/
+data/
+catboost_info/
+.env
+.venv/
+.pdm-build/
