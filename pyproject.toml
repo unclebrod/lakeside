@@ -30,6 +30,7 @@ vscode = [
 
 [tool.ruff]
 extend-exclude = ["eda.py"]
+line-length = 120
 
 [tool.ruff.lint]
 #  https://docs.astral.sh/ruff/rules/

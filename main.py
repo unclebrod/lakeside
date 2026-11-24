@@ -1,11 +1,8 @@
-from cyclopts import App
+"""main.py"""
 
-app = App()
-
-@app.default
-def main():
-    print("Hello from lakeside!")
-
+from lakeside.cli import app
+from lakeside.log import configure_logging
 
 if __name__ == "__main__":
-    main()
+    configure_logging()
+    app()
