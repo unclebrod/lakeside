@@ -12,6 +12,7 @@ import optuna.visualization as vis
 import polars as pl
 from optuna.pruners import MedianPruner
 from optuna.samplers import TPESampler
+from sklearn import config_context
 from sklearn.base import clone
 from sklearn.metrics import accuracy_score
 from sklearn.model_selection import StratifiedGroupKFold
@@ -27,6 +28,7 @@ from lakeside.paths import OUTPUT_DIR
 class TuneConfig:
     include_val: bool
     params_func: Callable[[optuna.Trial, int], dict[str, Any]]
+    tune_version: str  # more for internal reference
 
 
 @dataclass(slots=True, kw_only=True)
@@ -115,10 +117,62 @@ def lr_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
         "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
         "max_iter": trial.suggest_categorical("max_iter", [5_000]),
         "solver": trial.suggest_categorical("solver", ["saga"]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
         # Hyperparameters to be tuned by Optuna
-        "C": trial.suggest_float("C", 1e-4, 1e4, log=True),
+        "C": trial.suggest_float("C", 1e-4, 100, log=True),
         "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
-        "class_weight": trial.suggest_categorical("class_weight", [None, "balanced"]),
+    }
+
+
+def knn_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "metric": trial.suggest_categorical("metric", ["minkowski"]),
+        # Hyperparameters to be tuned by Optuna
+        "n_neighbors": trial.suggest_int("n_neighbors", 1, 1_000, log=True),
+        "weights": trial.suggest_categorical("weights", ["uniform", "distance"]),
+        "algorithm": trial.suggest_categorical("algorithm", ["ball_tree", "kd_tree", "brute"]),
+        "p": trial.suggest_categorical("p", [1, 1.5, 2, 3]),
+    }
+
+
+def rf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "n_estimators": trial.suggest_categorical("n_estimators", [1_000]),
+        "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
+        # Hyperparameters to be tuned by Optuna
+        "class_weight": trial.suggest_categorical("class_weight", [None, "balanced", "balanced_subsample"]),
+        "criterion": trial.suggest_categorical("criterion", ["gini", "log_loss"]),
+        "max_depth": trial.suggest_categorical("max_depth", [None, 5, 8, 12, 20, 30, 50]),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 100, log=True),
+        "min_samples_split": trial.suggest_int("min_samples_split", 2, 100, log=True),
+        "max_features": trial.suggest_categorical("max_features", [None, "sqrt", "log2", 0.2, 0.5, 0.8, 1.0]),
+        "max_samples": trial.suggest_float("max_samples", 0.5, 1.0),
+    }
+
+
+def hgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "loss": trial.suggest_categorical("loss", ["log_loss"]),
+        "categorical_features": trial.suggest_categorical("categorical_features", ["from_dtype"]),
+        "early_stopping": trial.suggest_categorical("early_stopping", [True]),
+        "scoring": trial.suggest_categorical("scoring", ["loss"]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "n_iter_no_change": trial.suggest_categorical("n_iter_no_change", [100]),
+        "tol": trial.suggest_categorical("tol", [1e-7]),
+        "max_depth": trial.suggest_categorical("max_depth", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "learning_rate": trial.suggest_float("learning_rate", 0.001, 1.0, log=True),
+        "max_leaf_nodes": trial.suggest_int("max_leaf_nodes", 3, 127, log=True),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 200, log=True),
+        "l2_regularization": trial.suggest_float("l2_regularization", 0.001, 100.0, log=True),
+        "max_features": trial.suggest_float("max_features", 0.4, 1.0),
+        "max_bins": trial.suggest_categorical("max_bins", [32, 64, 128, 255]),
     }
 
 
@@ -126,10 +180,27 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
     "xgb": TuneConfig(
         include_val=True,
         params_func=xgb_params,
+        tune_version="xgb_v2",
     ),
     "lr": TuneConfig(
         include_val=False,
         params_func=lr_params,
+        tune_version="lr_v1",
+    ),
+    "knn": TuneConfig(
+        include_val=False,
+        params_func=knn_params,
+        tune_version="knn_v1",
+    ),
+    "rf": TuneConfig(
+        include_val=False,
+        params_func=rf_params,
+        tune_version="rf_v1",
+    ),
+    "hgb": TuneConfig(
+        include_val=True,
+        params_func=hgb_params,
+        tune_version="hgb_v1",
     ),
 }
 
@@ -159,6 +230,7 @@ def run_tune(
         storage=f"sqlite:///{save_dir / 'study.sqlite3'}",
         load_if_exists=load_if_exists,
     )
+
     study_dir = save_dir / study.study_name
     study_dir.mkdir(parents=True, exist_ok=True)
 
@@ -179,6 +251,7 @@ def run_tune(
             )
         ],
         n_trials=n_trials,
+        # n_jobs=-1,
     )
 
     best_params = dict(study.best_params)
@@ -209,7 +282,7 @@ def objective(
     out_of_fold_dict: dict[int, pl.DataFrame],
 ) -> float:
     tune_config = TUNE_CONFIG_MAP[model]
-    trial_params = tune_config.params_func(trial, seed)
+    trial_params = tune_config.params_func(trial=trial, seed=seed)
 
     n_estimators: list[int] = []
     fold_outputs: list[pl.DataFrame] = []
@@ -225,23 +298,37 @@ def objective(
         )
 
         if tune_config.include_val:
-            # The model needs to be separated out in order to access the `eval_set`
-            preprocessor = pipeline[:-1]  # everything except the final estimator
-            estimator = pipeline.named_steps["model"]
+            if model == "xgb":
+                # The model needs to be separated out in order to access the `eval_set`
+                preprocessor = pipeline[:-1]  # everything except the final estimator
+                model = pipeline.named_steps["model"]
 
-            # Learn preprocessing exclusively from this fold's training data
-            if split.X.val is None or split.y.val is None:
-                raise ValueError("Early stopping requires validation features and targets")
-            X_train_transformed = preprocessor.fit_transform(split.X.train, split.y.train)
-            X_val_transformed = preprocessor.transform(split.X.val)
+                # Learn preprocessing exclusively from this fold's training data
+                X_train_transformed = preprocessor.fit_transform(split.X.train, split.y.train)
+                X_val_transformed = preprocessor.transform(split.X.val)
 
-            # Fit the model on the transformed training data and evaluate on the validation set
-            estimator.fit(
-                X_train_transformed,
-                split.y.train,
-                eval_set=[(X_val_transformed, split.y.val)],
-                verbose=False,
-            )
+                # Fit the model on the transformed training data and evaluate on the validation set
+                model.fit(
+                    X_train_transformed,
+                    split.y.train,
+                    eval_set=[(X_val_transformed, split.y.val)],
+                    verbose=False,
+                )
+
+            else:
+                # Otherwise, we are assuming compatibility with the standard scikit-learn API
+                with config_context(enable_metadata_routing=True):
+                    pipeline = pipeline.set_params(transform_input=["X_val"])
+                    pipeline.named_steps["model"].set_fit_request(
+                        X_val=True,
+                        y_val=True,
+                    )
+                    pipeline.fit(
+                        split.X.train,
+                        split.y.train,
+                        X_val=split.X.val,
+                        y_val=split.y.val,
+                    )
 
         else:
             pipeline.fit(split.X.train, split.y.train)
@@ -251,7 +338,7 @@ def objective(
         predictions = (probabilities > 0.5).astype(int)
 
         if model in ["xgb"]:
-            n_estimators.append(pipeline.named_steps["model"].best_iteration + 1)
+            n_estimators.append(model.best_iteration + 1)
 
         fold_outputs.append(
             split.X.test.select(ID_COLUMN).with_columns(
@@ -274,7 +361,7 @@ def objective(
 
 def save_best_oof(
     study: optuna.study.Study,
-    trial: optuna.trial.FrozenTrial,
+    trial: optuna.trial.Trial,
     *,
     out_of_fold_dict: dict[int, pl.DataFrame],
     output_path: Path,
