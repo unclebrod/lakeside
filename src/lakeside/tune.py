@@ -22,13 +22,18 @@ from lakeside.engineer import extract_booking_id_parts
 from lakeside.loading import load_train
 from lakeside.models.common import MODEL_PIPELINE_MAP, ModelType
 from lakeside.paths import OUTPUT_DIR
+from sklearn.metrics import log_loss
+from copy import deepcopy
+import numpy as np
+from sklearn.pipeline import Pipeline
 
 
 @dataclass(slots=True, kw_only=True)
 class TuneConfig:
     include_val: bool
     params_func: Callable[[optuna.Trial, int], dict[str, Any]]
-    tune_version: str  # more for internal reference
+    tune_version: str
+    optuna_n_jobs: int
 
 
 @dataclass(slots=True, kw_only=True)
@@ -43,6 +48,8 @@ class TrainTestValSplit:
     fold: int
     X: Split[pl.DataFrame]
     y: Split[pl.Series]
+
+
 
 
 def generate_train_test_val_split(
@@ -84,6 +91,67 @@ def generate_train_test_val_split(
             X=Split(train=X_train, test=X_test, val=X_val),
             y=Split(train=y_train, test=y_test, val=y_val),
         )
+
+
+def fit_mlp_with_validation(
+    pipeline: Pipeline,
+    split: TrainTestValSplit,
+    *,
+    max_epochs: int = 1_000,
+    patience: int = 30,
+    min_delta: float = 1e-4,
+) -> tuple[Pipeline, int]:
+    preprocessor = pipeline[:-1]
+    estimator = pipeline.named_steps["model"]
+
+    X_train = preprocessor.fit_transform(split.X.train, split.y.train)
+    X_val = preprocessor.transform(split.X.val)
+
+    y_train = split.y.train.to_numpy()
+    y_val = split.y.val.to_numpy()
+    classes = np.unique(y_train)
+
+    best_loss = float("inf")
+    patience_reference = float("inf")
+    best_estimator = None
+    best_epoch = 0
+    stale_epochs = 0
+
+    for epoch in range(1, max_epochs + 1):
+        estimator.partial_fit(
+            X_train,
+            y_train,
+            classes=classes,
+        )
+
+        probabilities = estimator.predict_proba(X_val)
+        val_loss = log_loss(
+            y_val,
+            probabilities,
+            labels=estimator.classes_,
+        )
+
+        if not np.isfinite(val_loss):
+            raise ValueError("Non-finite MLP validation loss")
+
+        # Preserve the actual best model, including small improvements.
+        if val_loss < best_loss:
+            best_loss = val_loss
+            best_epoch = epoch
+            best_estimator = deepcopy(estimator)
+
+        # Reset patience only after a meaningful improvement.
+        if val_loss < patience_reference - min_delta:
+            patience_reference = val_loss
+            stale_epochs = 0
+        else:
+            stale_epochs += 1
+
+        if stale_epochs >= patience:
+            break
+
+    pipeline.set_params(model=best_estimator)
+    return pipeline, best_epoch
 
 
 def xgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
@@ -144,13 +212,13 @@ def rf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
         "n_estimators": trial.suggest_categorical("n_estimators", [1_000]),
         "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
         # Hyperparameters to be tuned by Optuna
-        "class_weight": trial.suggest_categorical("class_weight", [None, "balanced", "balanced_subsample"]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
         "criterion": trial.suggest_categorical("criterion", ["gini", "log_loss"]),
-        "max_depth": trial.suggest_categorical("max_depth", [None, 5, 8, 12, 20, 30, 50]),
-        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 100, log=True),
-        "min_samples_split": trial.suggest_int("min_samples_split", 2, 100, log=True),
-        "max_features": trial.suggest_categorical("max_features", [None, "sqrt", "log2", 0.2, 0.5, 0.8, 1.0]),
-        "max_samples": trial.suggest_float("max_samples", 0.5, 1.0),
+        "max_depth": trial.suggest_categorical("max_depth", [8, 12, 20, 30, 50]),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 20, log=True),
+        "min_samples_split": trial.suggest_int("min_samples_split", 10, 100, log=True),
+        "max_features": trial.suggest_categorical("max_features", [None, 0.2, 0.5, 0.8, 1.0]),
+        "max_samples": trial.suggest_float("max_samples", 0.7, 1.0),
     }
 
 
@@ -167,12 +235,67 @@ def hgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
         "tol": trial.suggest_categorical("tol", [1e-7]),
         "max_depth": trial.suggest_categorical("max_depth", [None]),
         # Hyperparameters to be tuned by Optuna
-        "learning_rate": trial.suggest_float("learning_rate", 0.001, 1.0, log=True),
-        "max_leaf_nodes": trial.suggest_int("max_leaf_nodes", 3, 127, log=True),
-        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 200, log=True),
-        "l2_regularization": trial.suggest_float("l2_regularization", 0.001, 100.0, log=True),
-        "max_features": trial.suggest_float("max_features", 0.4, 1.0),
-        "max_bins": trial.suggest_categorical("max_bins", [32, 64, 128, 255]),
+        "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.5, log=True),
+        "max_leaf_nodes": trial.suggest_int("max_leaf_nodes", 3, 20, log=True),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 100, log=True),
+        "l2_regularization": trial.suggest_float("l2_regularization", 1.0, 100.0, log=True),
+        "max_features": trial.suggest_float("max_features", 0.8, 1.0),
+        "max_bins": trial.suggest_categorical("max_bins", [128, 255]),
+    }
+
+
+def extra_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
+        "n_estimators": trial.suggest_categorical("n_estimators", [1_000]),
+        "bootstrap": trial.suggest_categorical("bootstrap", [False]),
+        # Hyperparameters to be tuned by Optuna
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "criterion": trial.suggest_categorical("criterion", ["log_loss"]),
+        "max_depth": trial.suggest_categorical("max_depth", [None, 5, 8, 12, 20, 30]),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 75, log=True),
+        "min_samples_split": trial.suggest_int("min_samples_split", 2, 10, log=True),
+        "max_features": trial.suggest_categorical("max_features", [None, 0.5, 0.8, 1.0]),
+    }
+
+
+def lr_trees_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Random trees embedding parameters
+        "embedding__random_state": trial.suggest_categorical("embedding__random_state", [seed]),
+        "embedding__n_jobs": trial.suggest_categorical("embedding__n_jobs", [-1]),
+        "embedding__sparse_output": trial.suggest_categorical("embedding__sparse_output", [True]),
+        "embedding__n_estimators": trial.suggest_categorical("embedding__n_estimators", [200, 300, 400, 500, 1000]),
+        "embedding__max_depth": trial.suggest_int("embedding__max_depth", 2, 6),
+        "embedding__min_samples_leaf": trial.suggest_int("embedding__min_samples_leaf", 5, 50, log=True),
+        # Logistic regression parameters
+        "solver": trial.suggest_categorical("solver", ["lbfgs"]),
+        "l1_ratio": trial.suggest_categorical("l1_ratio", [0.0]),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "C": trial.suggest_float("C", 1e-4, 50, log=True),
+    }
+
+
+def mlp_params(trial: optuna.Trial, seed: int) -> dict:
+    n_layers = trial.suggest_int("n_layers", 1, 3)
+
+    return {
+        # Static parameters that are not tuned
+        "solver": trial.suggest_categorical("solver", ["adam"]),
+        "early_stopping": trial.suggest_categorical("early_stopping", [False]),
+        "shuffle": trial.suggest_categorical("shuffle", [True]),
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        # Hyperparameters to be tuned by Optuna
+        "hidden_layer_sizes": tuple(
+            trial.suggest_categorical(f"units_layer_{i}", [32, 64, 128]) for i in range(n_layers)
+        ),
+        "activation": trial.suggest_categorical("activation", ["relu", "tanh"]),
+        "alpha": trial.suggest_float("alpha", 1e-6, 10.0, log=True),
+        "learning_rate_init": trial.suggest_float("learning_rate_init", 1e-4, 1e-2, log=True),
+        "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256]),
     }
 
 
@@ -181,26 +304,49 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
         include_val=True,
         params_func=xgb_params,
         tune_version="xgb_v2",
+        optuna_n_jobs=-1,
     ),
     "lr": TuneConfig(
         include_val=False,
         params_func=lr_params,
         tune_version="lr_v1",
+        optuna_n_jobs=-1,
     ),
     "knn": TuneConfig(
         include_val=False,
         params_func=knn_params,
         tune_version="knn_v1",
+        optuna_n_jobs=-1,
     ),
     "rf": TuneConfig(
         include_val=False,
         params_func=rf_params,
         tune_version="rf_v1",
+        optuna_n_jobs=1,
     ),
     "hgb": TuneConfig(
         include_val=True,
         params_func=hgb_params,
         tune_version="hgb_v1",
+        optuna_n_jobs=-1,
+    ),
+    "extra": TuneConfig(
+        include_val=False,
+        params_func=extra_params,
+        tune_version="extra_v1",
+        optuna_n_jobs=1,
+    ),
+    "lr_trees": TuneConfig(
+        include_val=False,
+        params_func=lr_trees_params,
+        tune_version="lr_trees_v2",
+        optuna_n_jobs=1,
+    ),
+    "mlp": TuneConfig(
+        include_val=True,
+        params_func=mlp_params,
+        tune_version="mlp_v1",
+        optuna_n_jobs=-1,
     ),
 }
 
@@ -217,6 +363,7 @@ def run_tune(
         raise ValueError(f"Study name '{study_name}' must include the model name '{model}'")
 
     frame = load_train().pipe(extract_booking_id_parts)
+    tune_config = TUNE_CONFIG_MAP[model]
     out_of_fold_dict: dict[int, pl.DataFrame] = {}
 
     save_dir = OUTPUT_DIR / model
@@ -251,7 +398,7 @@ def run_tune(
             )
         ],
         n_trials=n_trials,
-        # n_jobs=-1,
+        n_jobs=tune_config.optuna_n_jobs,
     )
 
     best_params = dict(study.best_params)
@@ -260,6 +407,10 @@ def run_tune(
     if model in ["xgb"]:
         n_estimators = best_trial.user_attrs.get("n_estimators", [])
         best_params["n_estimators"] = median(n_estimators)
+
+    if model in ["mlp"]:
+        best_epochs = best_trial.user_attrs.get("best_epochs", [])
+        best_params["best_epoch"] = median(best_epochs)
 
     with (study_dir / "best_params.json").open("w", encoding="utf-8") as f:
         json.dump(best_params, f, indent=4)
@@ -285,6 +436,7 @@ def objective(
     trial_params = tune_config.params_func(trial=trial, seed=seed)
 
     n_estimators: list[int] = []
+    best_epochs: list[int] = []
     fold_outputs: list[pl.DataFrame] = []
 
     for split in generate_train_test_val_split(
@@ -294,26 +446,34 @@ def objective(
     ):
         # Set up a fresh pipeline for this fold
         pipeline = clone(MODEL_PIPELINE_MAP[model]).set_params(
-            **{f"model__{name}": value for name, value in trial_params.items()},
+            **{f"model__{name}" if "__" not in name else name: value for name, value in trial_params.items()},
         )
 
         if tune_config.include_val:
             if model == "xgb":
                 # The model needs to be separated out in order to access the `eval_set`
                 preprocessor = pipeline[:-1]  # everything except the final estimator
-                model = pipeline.named_steps["model"]
+                estimator = pipeline.named_steps["model"]
 
                 # Learn preprocessing exclusively from this fold's training data
                 X_train_transformed = preprocessor.fit_transform(split.X.train, split.y.train)
                 X_val_transformed = preprocessor.transform(split.X.val)
 
                 # Fit the model on the transformed training data and evaluate on the validation set
-                model.fit(
+                estimator.fit(
                     X_train_transformed,
                     split.y.train,
                     eval_set=[(X_val_transformed, split.y.val)],
                     verbose=False,
                 )
+
+            elif model == "mlp":
+                # In this case, need custom logic for validation with epochs
+                pipeline, best_epoch = fit_mlp_with_validation(
+                    pipeline=pipeline,
+                    split=split,
+                )
+                best_epochs.append(best_epoch)
 
             else:
                 # Otherwise, we are assuming compatibility with the standard scikit-learn API
@@ -338,7 +498,7 @@ def objective(
         predictions = (probabilities > 0.5).astype(int)
 
         if model in ["xgb"]:
-            n_estimators.append(model.best_iteration + 1)
+            n_estimators.append(pipeline.named_steps["model"].best_iteration + 1)
 
         fold_outputs.append(
             split.X.test.select(ID_COLUMN).with_columns(
@@ -355,6 +515,9 @@ def objective(
 
     if model in ["xgb"]:
         trial.set_user_attr("n_estimators", n_estimators)
+
+    if model in ["mlp"]:
+        trial.set_user_attr("best_epochs", best_epochs)
 
     return accuracy_score(out_of_fold_results[TARGET_COLUMN], out_of_fold_results["Prediction"])
 

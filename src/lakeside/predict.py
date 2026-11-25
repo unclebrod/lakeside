@@ -40,7 +40,9 @@ def run_predict(
             with best_params_path.open() as f:
                 best_params = json.load(f)
             logger.info("Loaded best parameters from %s", best_params_path)
-            pipeline.set_params(**{f"model__{name}": value for name, value in best_params.items()})
+            pipeline.set_params(
+                **{f"model__{name}" if "__" not in name else name: value for name, value in best_params.items()}
+            )
 
     pipeline.fit(X_train, y_train)
     y_pred = pipeline.predict(X_test)
