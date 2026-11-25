@@ -2,11 +2,13 @@
 
 import json
 from collections.abc import Callable, Generator
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 from typing import Any
 
+import numpy as np
 import optuna
 import optuna.visualization as vis
 import polars as pl
@@ -14,18 +16,15 @@ from optuna.pruners import MedianPruner
 from optuna.samplers import TPESampler
 from sklearn import config_context
 from sklearn.base import clone
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, log_loss
 from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.pipeline import Pipeline
 
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.engineer import extract_booking_id_parts
 from lakeside.loading import load_train
 from lakeside.models.common import MODEL_PIPELINE_MAP, ModelType
 from lakeside.paths import OUTPUT_DIR
-from sklearn.metrics import log_loss
-from copy import deepcopy
-import numpy as np
-from sklearn.pipeline import Pipeline
 
 
 @dataclass(slots=True, kw_only=True)
@@ -48,8 +47,6 @@ class TrainTestValSplit:
     fold: int
     X: Split[pl.DataFrame]
     y: Split[pl.Series]
-
-
 
 
 def generate_train_test_val_split(
@@ -279,9 +276,8 @@ def lr_trees_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def mlp_params(trial: optuna.Trial, seed: int) -> dict:
+def mlp_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     n_layers = trial.suggest_int("n_layers", 1, 3)
-
     return {
         # Static parameters that are not tuned
         "solver": trial.suggest_categorical("solver", ["adam"]),
@@ -296,6 +292,43 @@ def mlp_params(trial: optuna.Trial, seed: int) -> dict:
         "alpha": trial.suggest_float("alpha", 1e-6, 10.0, log=True),
         "learning_rate_init": trial.suggest_float("learning_rate_init", 1e-4, 1e-2, log=True),
         "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256]),
+    }
+
+
+def qda_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "solver": trial.suggest_categorical("solver", ["svd"]),
+        "shrinkage": trial.suggest_categorical("shrinkage", [None]),
+        "priors": trial.suggest_categorical("priors", [None]),
+        "store_covariance": trial.suggest_categorical("store_covariance", [False]),
+        "tol": trial.suggest_categorical("tol", [1e-4]),
+        # Hyperparameters to be tuned by Optuna
+        "reg_param": trial.suggest_float("reg_param", 0.0, 1.0),
+    }
+
+
+def lda_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "solver": trial.suggest_categorical("solver", ["lsqr"]),
+        "priors": trial.suggest_categorical("priors", [None]),
+        "n_components": trial.suggest_categorical("n_components", [None]),
+        "store_covariance": trial.suggest_categorical("store_covariance", [False]),
+        # Hyperparameters to be tuned by Optuna
+        "shrinkage": trial.suggest_categorical("shrinkage", [None, "auto"] + np.linspace(0.0, 1.0, 50).tolist()),
+    }
+
+
+def nb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "priors": trial.suggest_categorical("priors", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "var_smoothing": trial.suggest_float("var_smoothing", 1e-12, 1.0, log=True),
     }
 
 
@@ -346,6 +379,24 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
         include_val=True,
         params_func=mlp_params,
         tune_version="mlp_v1",
+        optuna_n_jobs=-1,
+    ),
+    "qda": TuneConfig(
+        include_val=False,
+        params_func=qda_params,
+        tune_version="qda_v1",
+        optuna_n_jobs=-1,
+    ),
+    "lda": TuneConfig(
+        include_val=False,
+        params_func=lda_params,
+        tune_version="lda_v1",
+        optuna_n_jobs=-1,
+    ),
+    "nb": TuneConfig(
+        include_val=False,
+        params_func=nb_params,
+        tune_version="nb_v1",
         optuna_n_jobs=-1,
     ),
 }
@@ -409,6 +460,11 @@ def run_tune(
         best_params["n_estimators"] = median(n_estimators)
 
     if model in ["mlp"]:
+        # Best params need to be reconstructed as they don't match expected args
+        best_params = mlp_params(
+            optuna.trial.FixedTrial(best_trial.params),
+            seed,
+        )
         best_epochs = best_trial.user_attrs.get("best_epochs", [])
         best_params["best_epoch"] = median(best_epochs)
 

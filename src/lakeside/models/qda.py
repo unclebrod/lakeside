@@ -1,0 +1,47 @@
+"""qda.py"""
+
+from sklearn.compose import ColumnTransformer
+from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
+from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+
+QDA_FEATURE_COLUMNS = [
+    "RoomRateUSD",
+    "PartySize",
+    "Nights",
+    "SpecialRequests",
+    "PriorStays",
+    "PriorCancellations",
+    "LeadTimeDaysLog",
+]
+QDA_PARAMS = {
+    "reg_param": 0.0,
+}
+QDA_PREPROCESSOR = ColumnTransformer(
+    transformers=[
+        (
+            "numeric",
+            Pipeline(
+                [
+                    ("impute", SimpleImputer(strategy="mean", keep_empty_features=True)),
+                    ("scale", StandardScaler()),
+                ]
+            ),
+            QDA_FEATURE_COLUMNS,
+        ),
+    ],
+    remainder="drop",
+    verbose_feature_names_out=True,
+).set_output(transform="polars")
+QDA_PIPELINE = Pipeline(
+    [
+        ("extract_booking_id_parts", FunctionTransformer(extract_booking_id_parts)),
+        ("feature_engineer", FunctionTransformer(feature_engineer)),
+        ("reservation_context", FunctionTransformer(add_reservation_context)),
+        ("preprocess", QDA_PREPROCESSOR),
+        ("model", QuadraticDiscriminantAnalysis(**QDA_PARAMS)),
+    ]
+)

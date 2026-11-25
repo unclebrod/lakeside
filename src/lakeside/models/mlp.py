@@ -2,9 +2,8 @@
 
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-
-from sklearn.pipeline import Pipeline
 from sklearn.neural_network import MLPClassifier
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
@@ -107,7 +106,9 @@ MLP_BINARY_COLUMNS = [
     "SingleRoomReservation",
 ]
 MLP_NUMERIC_COLUMNS = [
-    column for column in MLP_FEATURE_COLUMNS if column not in MLP_CATEGORICAL_COLUMNS and column not in MLP_BINARY_COLUMNS
+    column
+    for column in MLP_FEATURE_COLUMNS
+    if column not in MLP_CATEGORICAL_COLUMNS and column not in MLP_BINARY_COLUMNS
 ]
 MLP_PARAMS = {
     "hidden_layer_sizes": (100,),

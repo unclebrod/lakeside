@@ -3,7 +3,9 @@
 import json
 import logging
 
+import numpy as np
 import polars as pl
+from sklearn.base import clone
 
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.loading import load_test, load_train
@@ -29,7 +31,7 @@ def run_predict(
     y_train = train_frame[TARGET_COLUMN]
     X_test = test_frame
 
-    pipeline = MODEL_PIPELINE_MAP.get(model)
+    pipeline = clone(MODEL_PIPELINE_MAP.get(model))
     if pipeline is None:
         raise ValueError(f"Unknown model: {model}")
 
@@ -40,11 +42,34 @@ def run_predict(
             with best_params_path.open() as f:
                 best_params = json.load(f)
             logger.info("Loaded best parameters from %s", best_params_path)
+
+            if model == "mlp":
+                # MLP best parameters need some slight adjustments
+                epochs = int(best_params.pop("best_epoch"))
+                best_params["hidden_layer_sizes"] = tuple(best_params["hidden_layer_sizes"])
+
             pipeline.set_params(
                 **{f"model__{name}" if "__" not in name else name: value for name, value in best_params.items()}
             )
 
-    pipeline.fit(X_train, y_train)
+    if model == "mlp" and epochs is not None:
+        preprocessor = pipeline[:-1]
+        estimator = pipeline.named_steps["model"]
+
+        X_transformed = preprocessor.fit_transform(X_train, y_train)
+        targets = y_train.to_numpy()
+        classes = np.unique(targets)
+
+        for _ in range(epochs):
+            estimator.partial_fit(
+                X_transformed,
+                targets,
+                classes=classes,
+            )
+
+    else:
+        pipeline.fit(X_train, y_train)
+
     y_pred = pipeline.predict(X_test)
 
     # Write submissions
