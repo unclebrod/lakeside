@@ -1,4 +1,4 @@
-"""rf.py"""
+"""hgb.py"""
 
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier

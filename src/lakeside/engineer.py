@@ -79,3 +79,14 @@ def cast_categories(frame: pl.DataFrame, category_map: dict[str, list]) -> pl.Da
         pl.col(column).cast(pl.String).cast(pl.Enum([str(value) for value in categories]))
         for column, categories in category_map.items()
     )
+
+
+def cast_cats_to_string(frame: pl.DataFrame, categorical_columns: list[str]) -> pl.DataFrame:
+    return frame.with_columns(pl.col(column).cast(pl.String) for column in categorical_columns)
+
+
+def cast_cats_to_int(frame: pl.DataFrame, category_map: dict[str, list]) -> pl.DataFrame:
+    return frame.with_columns(
+        pl.col(column).cast(pl.String).cast(pl.Enum([str(value) for value in categories])).to_physical().cast(pl.Int32)
+        for column, categories in category_map.items()
+    )

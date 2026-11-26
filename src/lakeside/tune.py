@@ -24,6 +24,7 @@ from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.engineer import extract_booking_id_parts
 from lakeside.loading import load_train
 from lakeside.models.common import MODEL_PIPELINE_MAP, ModelType
+from lakeside.models.lgbm import LGBM_CATEGORICAL_COLUMNS
 from lakeside.paths import OUTPUT_DIR
 
 
@@ -332,6 +333,79 @@ def nb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
+def ada_params(trial: optuna.Trial, seed: int) -> dict:
+    return {
+        # AdaBoostClassifier parameters
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "n_estimators": trial.suggest_int("n_estimators", 50, 5_000, log=True),
+        "learning_rate": trial.suggest_float("learning_rate", 0.0001, 10.0, log=True),
+        # DecisionTreeClassifier parameters within the AdaBoost pipeline estimator
+        "model__estimator__max_depth": trial.suggest_int("model__estimator__max_depth", 1, 5),
+        "model__estimator__min_samples_leaf": trial.suggest_int("model__estimator__min_samples_leaf", 1, 50, log=True),
+        "model__estimator__criterion": trial.suggest_categorical("model__estimator__criterion", ["gini", "log_loss"]),
+        "model__estimator__min_samples_split": trial.suggest_int(
+            "model__estimator__min_samples_split", 2, 50, log=True
+        ),
+    }
+
+
+def cat_params(trial: optuna.Trial, seed: int) -> dict:
+    return {
+        # Static parameters that are not tuned
+        "random_seed": trial.suggest_categorical("random_seed", [seed]),
+        "task_type": trial.suggest_categorical("task_type", ["CPU"]),
+        "loss_function": trial.suggest_categorical("loss_function", ["Logloss"]),
+        "eval_metric": trial.suggest_categorical("eval_metric", ["Logloss"]),
+        "grow_policy": trial.suggest_categorical("grow_policy", ["SymmetricTree"]),
+        "iterations": trial.suggest_categorical("iterations", [10_000]),
+        "early_stopping_rounds": trial.suggest_categorical("early_stopping_rounds", [100]),
+        "use_best_model": trial.suggest_categorical("use_best_model", [True]),
+        "bootstrap_type": trial.suggest_categorical("bootstrap_type", ["Bayesian"]),
+        "thread_count": trial.suggest_categorical("thread_count", [-1]),
+        "allow_writing_files": trial.suggest_categorical("allow_writing_files", [False]),
+        "verbose": trial.suggest_categorical("verbose", [False]),
+        # Hyperparameters to be tuned by Optuna
+        "depth": trial.suggest_int("depth", 2, 12),
+        "learning_rate": trial.suggest_float("learning_rate", 0.0001, 1.0, log=True),
+        "l2_leaf_reg": trial.suggest_float("l2_leaf_reg", 0.1, 100.0, log=True),
+        "random_strength": trial.suggest_float("random_strength", 0.0, 10.0),
+        "bagging_temperature": trial.suggest_float("bagging_temperature", 0.0, 10.0),
+        "rsm": trial.suggest_float("rsm", 0.5, 1.0),
+        "border_count": trial.suggest_categorical("border_count", [64, 128, 254]),
+        "one_hot_max_size": trial.suggest_categorical("one_hot_max_size", [2, 4, 8, 16]),
+    }
+
+
+def lgbm_params(trial: optuna.Trial, seed: int) -> dict:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "objective": trial.suggest_categorical("objective", ["binary"]),
+        "boosting_type": trial.suggest_categorical("boosting_type", ["gbdt"]),
+        "metric": trial.suggest_categorical("metric", ["binary_logloss"]),
+        "n_estimators": trial.suggest_categorical("n_estimators", [10_000]),
+        "early_stopping_round": trial.suggest_categorical("early_stopping_round", [100]),
+        "first_metric_only": trial.suggest_categorical("first_metric_only", [True]),
+        "max_depth": trial.suggest_categorical("max_depth", [-1]),
+        "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
+        "verbosity": trial.suggest_categorical("verbosity", [-1]),
+        "zero_as_missing": trial.suggest_categorical("zero_as_missing", [False]),
+        "subsample_freq": trial.suggest_categorical("subsample_freq", [1]),
+        # Hyperparameters to be tuned by Optuna
+        "learning_rate": trial.suggest_float("learning_rate", 0.001, 10.0, log=True),
+        "num_leaves": trial.suggest_int("num_leaves", 3, 127, log=True),
+        "min_child_samples": trial.suggest_int("min_child_samples", 5, 200, log=True),
+        "subsample": trial.suggest_float("subsample", 0.5, 1.0),
+        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.5, 1.0),
+        "reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 50.0, log=True),
+        "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 100.0, log=True),
+        "min_split_gain": trial.suggest_float("min_split_gain", 0.0, 1.0),
+        "max_bin": trial.suggest_categorical("max_bin", [63, 127, 255]),
+        "cat_smooth": trial.suggest_float("cat_smooth", 1e-8, 50.0, log=True),
+        "cat_l2": trial.suggest_float("cat_l2", 1e-8, 50.0, log=True),
+    }
+
+
 TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
     "xgb": TuneConfig(
         include_val=True,
@@ -396,8 +470,26 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
     "nb": TuneConfig(
         include_val=False,
         params_func=nb_params,
-        tune_version="nb_v1",
+        tune_version="nb_v2",
         optuna_n_jobs=-1,
+    ),
+    "ada": TuneConfig(
+        include_val=False,
+        params_func=ada_params,
+        tune_version="ada_v1",
+        optuna_n_jobs=-1,
+    ),
+    "cat": TuneConfig(
+        include_val=True,
+        params_func=cat_params,
+        tune_version="cat_v1",
+        optuna_n_jobs=1,
+    ),
+    "lgbm": TuneConfig(
+        include_val=True,
+        params_func=lgbm_params,
+        tune_version="lgbm_v3",
+        optuna_n_jobs=1,
     ),
 }
 
@@ -455,9 +547,16 @@ def run_tune(
     best_params = dict(study.best_params)
     best_trial = study.best_trial
 
-    if model in ["xgb"]:
+    if model in ["xgb", "cat", "lgbm"]:
         n_estimators = best_trial.user_attrs.get("n_estimators", [])
-        best_params["n_estimators"] = median(n_estimators)
+        best_params.pop("early_stopping_round", None)
+        best_params.pop("early_stopping_rounds", None)
+
+        if model in ["xgb", "lgbm"]:
+            best_params["n_estimators"] = int(median(n_estimators))
+        else:
+            best_params["iterations"] = int(median(n_estimators))
+            best_params["use_best_model"] = False  # not needed in production
 
     if model in ["mlp"]:
         # Best params need to be reconstructed as they don't match expected args
@@ -479,6 +578,9 @@ def run_tune(
 
     # Objective value vs. individual hyperparameters
     vis.plot_slice(study).show()
+
+    # Empirical distribution function of a study
+    vis.plot_edf(study).show()
 
 
 def objective(
@@ -506,7 +608,7 @@ def objective(
         )
 
         if tune_config.include_val:
-            if model == "xgb":
+            if model in ["xgb", "cat", "lgbm"]:
                 # The model needs to be separated out in order to access the `eval_set`
                 preprocessor = pipeline[:-1]  # everything except the final estimator
                 estimator = pipeline.named_steps["model"]
@@ -515,12 +617,23 @@ def objective(
                 X_train_transformed = preprocessor.fit_transform(split.X.train, split.y.train)
                 X_val_transformed = preprocessor.transform(split.X.val)
 
+                fit_kwargs: dict[str, Any] = {}
                 # Fit the model on the transformed training data and evaluate on the validation set
+                if model == "xgb":
+                    fit_kwargs["eval_set"] = [(X_val_transformed, split.y.val)]
+                    fit_kwargs["verbose"] = False
+                elif model == "cat":
+                    fit_kwargs["eval_set"] = (X_val_transformed, split.y.val.to_numpy())
+                    fit_kwargs["verbose"] = False
+                else:
+                    fit_kwargs["eval_X"] = X_val_transformed
+                    fit_kwargs["eval_y"] = split.y.val
+                    fit_kwargs["categorical_feature"] = (LGBM_CATEGORICAL_COLUMNS,)
+
                 estimator.fit(
                     X_train_transformed,
                     split.y.train,
-                    eval_set=[(X_val_transformed, split.y.val)],
-                    verbose=False,
+                    **fit_kwargs,
                 )
 
             elif model == "mlp":
@@ -554,7 +667,11 @@ def objective(
         predictions = (probabilities > 0.5).astype(int)
 
         if model in ["xgb"]:
-            n_estimators.append(pipeline.named_steps["model"].best_iteration + 1)
+            n_estimators.append(estimator.best_iteration + 1)
+        elif model in ["cat"]:
+            n_estimators.append(estimator.get_best_iteration() + 1)
+        elif model in ["lgbm"]:
+            n_estimators.append(estimator.best_iteration_)
 
         fold_outputs.append(
             split.X.test.select(ID_COLUMN).with_columns(
@@ -569,11 +686,8 @@ def objective(
     out_of_fold_results = pl.concat(fold_outputs)
     out_of_fold_dict[trial.number] = out_of_fold_results
 
-    if model in ["xgb"]:
-        trial.set_user_attr("n_estimators", n_estimators)
-
-    if model in ["mlp"]:
-        trial.set_user_attr("best_epochs", best_epochs)
+    trial.set_user_attr("n_estimators", n_estimators)
+    trial.set_user_attr("best_epochs", best_epochs)
 
     return accuracy_score(out_of_fold_results[TARGET_COLUMN], out_of_fold_results["Prediction"])
 
