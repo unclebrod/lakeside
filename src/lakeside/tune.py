@@ -14,6 +14,7 @@ import optuna.visualization as vis
 import polars as pl
 from optuna.pruners import MedianPruner
 from optuna.samplers import TPESampler
+from optuna.trial import BaseTrial, FrozenTrial
 from sklearn import config_context
 from sklearn.base import clone
 from sklearn.metrics import accuracy_score, log_loss
@@ -31,7 +32,7 @@ from lakeside.paths import OUTPUT_DIR
 @dataclass(slots=True, kw_only=True)
 class TuneConfig:
     include_val: bool
-    params_func: Callable[[optuna.Trial, int], dict[str, Any]]
+    params_func: Callable[[BaseTrial, int], dict[str, Any]]
     tune_version: str
     optuna_n_jobs: int
 
@@ -99,6 +100,9 @@ def fit_mlp_with_validation(
     patience: int = 30,
     min_delta: float = 1e-4,
 ) -> tuple[Pipeline, int]:
+    if split.X.val is None or split.y.val is None:
+        raise ValueError("Validation features and targets are required for MLP early stopping")
+
     preprocessor = pipeline[:-1]
     estimator = pipeline.named_steps["model"]
 
@@ -152,7 +156,7 @@ def fit_mlp_with_validation(
     return pipeline, best_epoch
 
 
-def xgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def xgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "n_estimators": 10_000,
@@ -176,7 +180,7 @@ def xgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lr_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lr_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -190,7 +194,7 @@ def lr_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def knn_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def knn_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     _ = seed
     return {
         # Static parameters that are not tuned
@@ -203,7 +207,7 @@ def knn_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def rf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def rf_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -220,7 +224,7 @@ def rf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def hgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def hgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -242,7 +246,7 @@ def hgb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def extra_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def extra_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -259,7 +263,7 @@ def extra_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lr_trees_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lr_trees_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Random trees embedding parameters
         "embedding__random_state": trial.suggest_categorical("embedding__random_state", [seed]),
@@ -277,7 +281,7 @@ def lr_trees_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def mlp_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def mlp_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     n_layers = trial.suggest_int("n_layers", 1, 3)
     return {
         # Static parameters that are not tuned
@@ -296,7 +300,7 @@ def mlp_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def qda_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def qda_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     _ = seed
     return {
         # Static parameters that are not tuned
@@ -310,8 +314,10 @@ def qda_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lda_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lda_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     _ = seed
+    shrinkage_choices: list[str | float | None] = [None, "auto"]
+    shrinkage_choices.extend(np.linspace(0.0, 1.0, 50).tolist())
     return {
         # Static parameters that are not tuned
         "solver": trial.suggest_categorical("solver", ["lsqr"]),
@@ -319,11 +325,11 @@ def lda_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
         "n_components": trial.suggest_categorical("n_components", [None]),
         "store_covariance": trial.suggest_categorical("store_covariance", [False]),
         # Hyperparameters to be tuned by Optuna
-        "shrinkage": trial.suggest_categorical("shrinkage", [None, "auto"] + np.linspace(0.0, 1.0, 50).tolist()),
+        "shrinkage": trial.suggest_categorical("shrinkage", shrinkage_choices),
     }
 
 
-def nb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def nb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     _ = seed
     return {
         # Static parameters that are not tuned
@@ -333,7 +339,7 @@ def nb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def ada_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def ada_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # AdaBoostClassifier parameters
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -349,7 +355,7 @@ def ada_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def cat_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def cat_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_seed": trial.suggest_categorical("random_seed", [seed]),
@@ -376,7 +382,7 @@ def cat_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lgbm_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lgbm_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -406,7 +412,7 @@ def lgbm_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lr_spline_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lr_spline_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Logistic regression
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -430,7 +436,7 @@ def lr_spline_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lr_rbf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lr_rbf_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static kernel configuration
         "kernel__kernel": trial.suggest_categorical("kernel__kernel", ["rbf"]),
@@ -451,7 +457,7 @@ def lr_rbf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def lr_poly_params(trial: optuna.Trial, seed: int) -> dict:
+def lr_poly_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static logistic parameters
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -475,7 +481,7 @@ def lr_poly_params(trial: optuna.Trial, seed: int) -> dict:
     }
 
 
-def lr_power_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def lr_power_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -496,7 +502,7 @@ def lr_power_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def knn_power_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+def knn_power_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
     _ = seed
     return {
         # Static parameters that are not tuned
@@ -731,7 +737,7 @@ def objective(
     out_of_fold_dict: dict[int, pl.DataFrame],
 ) -> float:
     tune_config = TUNE_CONFIG_MAP[model]
-    trial_params = tune_config.params_func(trial=trial, seed=seed)
+    trial_params = tune_config.params_func(trial, seed)
 
     n_estimators: list[int] = []
     best_epochs: list[int] = []
@@ -748,6 +754,9 @@ def objective(
         )
 
         if tune_config.include_val:
+            if split.X.val is None or split.y.val is None:
+                raise ValueError("Validation features and targets are required when `include_val`=True")
+
             if model in ["xgb", "cat", "lgbm"]:
                 # The model needs to be separated out in order to access the `eval_set`
                 preprocessor = pipeline[:-1]  # everything except the final estimator
@@ -834,7 +843,7 @@ def objective(
 
 def save_best_oof(
     study: optuna.study.Study,
-    trial: optuna.trial.Trial,
+    trial: FrozenTrial,
     *,
     out_of_fold_dict: dict[int, pl.DataFrame],
     output_path: Path,

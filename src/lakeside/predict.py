@@ -9,7 +9,7 @@ from sklearn.base import clone
 
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.loading import load_test, load_train
-from lakeside.models.common import MODEL_PIPELINE_MAP
+from lakeside.models.common import MODEL_PIPELINE_MAP, ModelType
 from lakeside.paths import OUTPUT_DIR
 from lakeside.tune import TUNE_CONFIG_MAP
 
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 def run_predict(
     *,
-    model: str = "xgb",
+    model: ModelType = "xgb",
     use_best_params: bool = True,
 ) -> None:
     save_dir = OUTPUT_DIR / model
@@ -31,9 +31,11 @@ def run_predict(
     y_train = train_frame[TARGET_COLUMN]
     X_test = test_frame
 
-    pipeline = clone(MODEL_PIPELINE_MAP.get(model))
-    if pipeline is None:
+    template = MODEL_PIPELINE_MAP.get(model)
+    if template is None:
         raise ValueError(f"Unknown model: {model}")
+    pipeline = clone(template)
+    epochs: int | None = None
 
     if use_best_params:
         tune_config = TUNE_CONFIG_MAP[model]

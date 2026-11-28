@@ -1,5 +1,7 @@
 """lgbm.py"""
 
+from typing import Any
+
 from lightgbm import LGBMClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -98,7 +100,7 @@ LGBM_CATEGORY_MAP = {
     "ArrivalSeason": ["Winter", "Spring", "Summer", "Fall"],
 }
 LGBM_CATEGORICAL_COLUMNS = list(LGBM_CATEGORY_MAP.keys())
-LGBM_PARAMS = {
+LGBM_PARAMS: dict[str, Any] = {
     "zero_as_missing": False,
     "random_state": 42,
 }

@@ -60,3 +60,7 @@ build-backend = "pdm.backend"
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*", "catboost", "catboost.*"]
+ignore_missing_imports = true
