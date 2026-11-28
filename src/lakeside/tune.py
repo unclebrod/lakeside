@@ -1,9 +1,6 @@
 """Run Optuna studies, score grouped folds, and export best parameters and OOF predictions."""
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass
-from pathlib import Path
 from statistics import median
 from typing import Any
 
@@ -11,7 +8,7 @@ import optuna
 import optuna.visualization as vis
 import polars as pl
 from optuna.samplers import TPESampler
-from optuna.trial import BaseTrial, FrozenTrial
+from optuna.trial import FrozenTrial
 from sklearn.metrics import accuracy_score
 
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
@@ -39,17 +36,8 @@ from lakeside.models.rf import rf_params
 from lakeside.models.xgb import xgb_params
 from lakeside.paths import OUTPUT_DIR
 from lakeside.splitting import generate_train_test_val_split
+from lakeside.trial import TuneConfig, save_best_oof
 from lakeside.types import ModelType
-
-
-@dataclass(slots=True, kw_only=True)
-class TuneConfig:
-    """Configure validation splitting, parameter suggestions, and Optuna trial concurrency for a model."""
-
-    include_val: bool
-    params_func: Callable[[BaseTrial, int], dict[str, Any]]
-    optuna_n_jobs: int
-
 
 TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
     "ada": TuneConfig(
@@ -187,9 +175,9 @@ def prepare_best_params(model: ModelType, best_trial: FrozenTrial, seed: int) ->
 
 def run_tune(
     *,
-    model: ModelType = "xgb",
     seed: int,
     n_trials: int,
+    model: ModelType = "xgb",
     study_name: str | None = None,
     load_if_exists: bool = True,
     show_plots: bool = True,
@@ -320,20 +308,3 @@ def objective(
         y_true=out_of_fold_results[TARGET_COLUMN],
         y_pred=out_of_fold_results["Prediction"],
     )
-
-
-def save_best_oof(
-    study: optuna.study.Study,
-    trial: FrozenTrial,
-    *,
-    out_of_fold_dict: dict[int, pl.DataFrame],
-    output_path: Path,
-):
-    """Remove a trial's pending predictions and save them if it is the study's completed best trial."""
-    oof_frame = out_of_fold_dict.pop(trial.number, None)
-
-    if oof_frame is None or trial.state != optuna.trial.TrialState.COMPLETE:
-        return
-
-    if trial.number == study.best_trial.number:
-        oof_frame.with_columns(trial_number=pl.lit(trial.number)).write_parquet(output_path)

@@ -22,4 +22,13 @@ type ModelType = Literal[
     "qda",  # quadratic discriminant analysis
     "rf",  # random forest
     "xgb",  # extreme gradient boosting
+    ## Ensemble models
+    "ensemble_lr",  # logistic regression ensemble
+    "ensemble_lr_poly",  # logistic regression ensemble with polynomial features
+    "ensemble_mean",  # mean classifier
+]
+type EnsembleModelType = Literal[
+    "ensemble_lr",  # logistic regression ensemble
+    "ensemble_lr_poly",  # logistic regression ensemble with polynomial features
+    "ensemble_mean",  # mean classifier
 ]

@@ -4,6 +4,9 @@ from sklearn.pipeline import Pipeline
 
 from lakeside.models.ada import ADA_PIPELINE, AdaTrainer
 from lakeside.models.cat import CAT_PIPELINE, CatTrainer
+from lakeside.models.ensemble_lr import EnsembleLRTrainer
+from lakeside.models.ensemble_lr_poly import EnsembleLRPolyTrainer
+from lakeside.models.ensemble_mean import EnsembleMeanTrainer
 from lakeside.models.extra import EXTRA_PIPELINE, ExtraTrainer
 from lakeside.models.hgb import HGB_PIPELINE, HGBTrainer
 from lakeside.models.knn import KNN_PIPELINE, KNNTrainer
@@ -22,7 +25,7 @@ from lakeside.models.qda import QDA_PIPELINE, QDATrainer
 from lakeside.models.rf import RF_PIPELINE, RFTrainer
 from lakeside.models.xgb import XGB_PIPELINE, XGBTrainer
 from lakeside.trainer import Trainer
-from lakeside.types import ModelType
+from lakeside.types import EnsembleModelType, ModelType
 
 MODEL_PIPELINE_MAP: dict[ModelType, Pipeline] = {
     "ada": ADA_PIPELINE,
@@ -67,4 +70,10 @@ MODEL_TRAINER_MAP: dict[ModelType, type[Trainer]] = {
     "qda": QDATrainer,
     "rf": RFTrainer,
     "xgb": XGBTrainer,
+}
+
+ENSEMBLE_TRAINER_MAP: dict[EnsembleModelType, type[Trainer]] = {
+    "ensemble_mean": EnsembleMeanTrainer,
+    "ensemble_lr": EnsembleLRTrainer,
+    "ensemble_lr_poly": EnsembleLRPolyTrainer,
 }
