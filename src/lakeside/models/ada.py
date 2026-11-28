@@ -1,5 +1,7 @@
 """ada.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.impute import SimpleImputer
@@ -8,7 +10,9 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 from sklearn.tree import DecisionTreeClassifier
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 ADA_FEATURE_COLUMNS = [
     "Channel",
@@ -152,3 +156,11 @@ ADA_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class AdaTrainer(Trainer):
+    """Full-data trainer for ada."""
+
+    model_name: ClassVar[ModelType] = "ada"
+    model_version: ClassVar[str] = "ada_v1"
+    pipeline_template: ClassVar[Pipeline] = ADA_PIPELINE

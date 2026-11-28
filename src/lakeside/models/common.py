@@ -1,50 +1,29 @@
 """common.py"""
 
-from typing import Literal
-
 from sklearn.pipeline import Pipeline
 
-from lakeside.models.ada import ADA_PIPELINE
-from lakeside.models.cat import CAT_PIPELINE
-from lakeside.models.extra import EXTRA_PIPELINE
-from lakeside.models.hgb import HGB_PIPELINE
-from lakeside.models.knn import KNN_PIPELINE
-from lakeside.models.knn_power import KNN_POWER_PIPELINE
-from lakeside.models.lda import LDA_PIPELINE
-from lakeside.models.lgbm import LGBM_PIPELINE
-from lakeside.models.lr import LR_PIPELINE
-from lakeside.models.lr_poly import LR_POLY_PIPELINE
-from lakeside.models.lr_power import LR_POWER_PIPELINE
-from lakeside.models.lr_rbf import LR_RBF_PIPELINE
-from lakeside.models.lr_spline import LR_SPLINE_PIPELINE
-from lakeside.models.lr_trees import LR_TREES_PIPELINE
-from lakeside.models.mlp import MLP_PIPELINE
-from lakeside.models.nb import NB_PIPELINE
-from lakeside.models.qda import QDA_PIPELINE
-from lakeside.models.rf import RF_PIPELINE
-from lakeside.models.xgb import XGB_PIPELINE
+from lakeside.models.ada import ADA_PIPELINE, AdaTrainer
+from lakeside.models.cat import CAT_PIPELINE, CatTrainer
+from lakeside.models.extra import EXTRA_PIPELINE, ExtraTrainer
+from lakeside.models.hgb import HGB_PIPELINE, HGBTrainer
+from lakeside.models.knn import KNN_PIPELINE, KNNTrainer
+from lakeside.models.knn_power import KNN_POWER_PIPELINE, KNNPowerTrainer
+from lakeside.models.lda import LDA_PIPELINE, LDATrainer
+from lakeside.models.lgbm import LGBM_PIPELINE, LGBMTrainer
+from lakeside.models.lr import LR_PIPELINE, LRTrainer
+from lakeside.models.lr_poly import LR_POLY_PIPELINE, LRPolyTrainer
+from lakeside.models.lr_power import LR_POWER_PIPELINE, LRPowerTrainer
+from lakeside.models.lr_rbf import LR_RBF_PIPELINE, LRRBFTrainer
+from lakeside.models.lr_spline import LR_SPLINE_PIPELINE, LRSplineTrainer
+from lakeside.models.lr_trees import LR_TREES_PIPELINE, LRTreesTrainer
+from lakeside.models.mlp import MLP_PIPELINE, MLPTrainer
+from lakeside.models.nb import NB_PIPELINE, NBTrainer
+from lakeside.models.qda import QDA_PIPELINE, QDATrainer
+from lakeside.models.rf import RF_PIPELINE, RFTrainer
+from lakeside.models.xgb import XGB_PIPELINE, XGBTrainer
+from lakeside.trainer import Trainer
+from lakeside.types import ModelType
 
-type ModelType = Literal[
-    "ada",  # adaptive boosting
-    "cat",  # catboost classifier
-    "extra",  # extra trees classifier
-    "hgb",  # histogram-based gradient boosting
-    "knn",  # k-nearest neighbors
-    "knn_power",  # k-nearest neighbors with power-transformed features
-    "lda",  # linear discriminant analysis
-    "lgbm",  # light gradient boosting machine
-    "lr",  # logistic regression
-    "lr_poly",  # logistic regression with polynomial features
-    "lr_power",  # logistic regression with power-transformed features
-    "lr_rbf",  # logistic regression with RBF kernel approximation
-    "lr_spline",  # logistic regression with spline features
-    "lr_trees",  # logistic regression with random trees embedding
-    "mlp",  # multi-layer perceptron
-    "nb",  # naive bayes
-    "qda",  # quadratic discriminant analysis
-    "rf",  # random forest
-    "xgb",  # extreme gradient boosting
-]
 MODEL_PIPELINE_MAP: dict[ModelType, Pipeline] = {
     "ada": ADA_PIPELINE,
     "cat": CAT_PIPELINE,
@@ -65,4 +44,27 @@ MODEL_PIPELINE_MAP: dict[ModelType, Pipeline] = {
     "nb": NB_PIPELINE,
     "rf": RF_PIPELINE,
     "xgb": XGB_PIPELINE,
+}
+
+
+MODEL_TRAINER_MAP: dict[ModelType, type[Trainer]] = {
+    "ada": AdaTrainer,
+    "cat": CatTrainer,
+    "extra": ExtraTrainer,
+    "hgb": HGBTrainer,
+    "knn": KNNTrainer,
+    "knn_power": KNNPowerTrainer,
+    "lda": LDATrainer,
+    "lgbm": LGBMTrainer,
+    "lr": LRTrainer,
+    "lr_poly": LRPolyTrainer,
+    "lr_power": LRPowerTrainer,
+    "lr_rbf": LRRBFTrainer,
+    "lr_spline": LRSplineTrainer,
+    "lr_trees": LRTreesTrainer,
+    "mlp": MLPTrainer,
+    "nb": NBTrainer,
+    "qda": QDATrainer,
+    "rf": RFTrainer,
+    "xgb": XGBTrainer,
 }

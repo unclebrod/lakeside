@@ -1,5 +1,7 @@
 """lr_spline.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -7,7 +9,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, SplineTransformer, StandardScaler
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 LR_SPLINE_FEATURE_COLUMNS = [
     "Channel",
@@ -208,3 +212,11 @@ LR_SPLINE_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class LRSplineTrainer(Trainer):
+    """Full-data trainer for lr_spline."""
+
+    model_name: ClassVar[ModelType] = "lr_spline"
+    model_version: ClassVar[str] = "lr_spline_v1"
+    pipeline_template: ClassVar[Pipeline] = LR_SPLINE_PIPELINE

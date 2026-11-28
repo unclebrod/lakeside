@@ -1,12 +1,16 @@
 """hgb.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
 from lakeside.engineer import add_reservation_context, cast_categories, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 HGB_FEATURE_COLUMNS = [
     "Channel",
@@ -114,12 +118,12 @@ HGB_PIPELINE = Pipeline(
         (
             "model",
             HistGradientBoostingClassifier(
-                max_iter=5000,
+                max_iter=388,
                 max_depth=None,
                 random_state=42,
                 loss="log_loss",
                 categorical_features="from_dtype",
-                early_stopping=True,
+                early_stopping=False,
                 scoring="loss",
                 n_iter_no_change=100,
                 tol=1e-07,
@@ -133,3 +137,11 @@ HGB_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class HGBTrainer(Trainer):
+    """Full-data trainer for hgb."""
+
+    model_name: ClassVar[ModelType] = "hgb"
+    model_version: ClassVar[str] = "hgb_v1"
+    pipeline_template: ClassVar[Pipeline] = HGB_PIPELINE

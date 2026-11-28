@@ -1,5 +1,7 @@
 """cat.py"""
 
+from typing import ClassVar
+
 from catboost import CatBoostClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -7,7 +9,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 
 from lakeside.engineer import add_reservation_context, cast_cats_to_string, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 CAT_FEATURE_COLUMNS = [
     "Channel",
@@ -165,3 +169,11 @@ CAT_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class CatTrainer(Trainer):
+    """Full-data trainer for cat."""
+
+    model_name: ClassVar[ModelType] = "cat"
+    model_version: ClassVar[str] = "cat_v1"
+    pipeline_template: ClassVar[Pipeline] = CAT_PIPELINE

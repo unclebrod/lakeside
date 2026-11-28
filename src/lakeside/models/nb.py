@@ -1,5 +1,7 @@
 """nb.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.naive_bayes import GaussianNB
@@ -7,6 +9,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
+from lakeside.types import ModelType
 
 NB_FEATURE_COLUMNS = [
     "RoomRateUSD",
@@ -71,3 +75,11 @@ NB_PIPELINE = Pipeline(
         ("model", GaussianNB(var_smoothing=0.13254884206451145, priors=None)),
     ]
 )
+
+
+class NBTrainer(Trainer):
+    """Full-data trainer for nb."""
+
+    model_name: ClassVar[ModelType] = "nb"
+    model_version: ClassVar[str] = "nb_v2"
+    pipeline_template: ClassVar[Pipeline] = NB_PIPELINE

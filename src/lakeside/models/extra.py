@@ -1,12 +1,16 @@
 """extra.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 EXTRA_FEATURE_COLUMNS = [
     "Channel",
@@ -146,3 +150,11 @@ EXTRA_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class ExtraTrainer(Trainer):
+    """Full-data trainer for extra."""
+
+    model_name: ClassVar[ModelType] = "extra"
+    model_version: ClassVar[str] = "extra_v1"
+    pipeline_template: ClassVar[Pipeline] = EXTRA_PIPELINE

@@ -24,16 +24,16 @@ from sklearn.pipeline import Pipeline
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.engineer import extract_booking_id_parts
 from lakeside.loading import load_train
-from lakeside.models.common import MODEL_PIPELINE_MAP, ModelType
+from lakeside.models.common import MODEL_PIPELINE_MAP
 from lakeside.models.lgbm import LGBM_CATEGORICAL_COLUMNS
 from lakeside.paths import OUTPUT_DIR
+from lakeside.types import ModelType
 
 
 @dataclass(slots=True, kw_only=True)
 class TuneConfig:
     include_val: bool
     params_func: Callable[[BaseTrial, int], dict[str, Any]]
-    tune_version: str
     optuna_n_jobs: int
 
 
@@ -526,115 +526,96 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
     "ada": TuneConfig(
         include_val=False,
         params_func=ada_params,
-        tune_version="ada_v1",
         optuna_n_jobs=-1,
     ),
     "cat": TuneConfig(
         include_val=True,
         params_func=cat_params,
-        tune_version="cat_v1",
         optuna_n_jobs=1,
     ),
     "extra": TuneConfig(
         include_val=False,
         params_func=extra_params,
-        tune_version="extra_v1",
         optuna_n_jobs=1,
     ),
     "hgb": TuneConfig(
         include_val=True,
         params_func=hgb_params,
-        tune_version="hgb_v1",
         optuna_n_jobs=-1,
     ),
     "knn": TuneConfig(
         include_val=False,
         params_func=knn_params,
-        tune_version="knn_v1",
         optuna_n_jobs=-1,
     ),
     "knn_power": TuneConfig(
         include_val=False,
         params_func=knn_power_params,
-        tune_version="knn_power_v1",
         optuna_n_jobs=-1,
     ),
     "lda": TuneConfig(
         include_val=False,
         params_func=lda_params,
-        tune_version="lda_v1",
         optuna_n_jobs=-1,
     ),
     "lgbm": TuneConfig(
         include_val=True,
         params_func=lgbm_params,
-        tune_version="lgbm_v3",
         optuna_n_jobs=1,
     ),
     "lr": TuneConfig(
         include_val=False,
         params_func=lr_params,
-        tune_version="lr_v1",
         optuna_n_jobs=-1,
     ),
     "lr_poly": TuneConfig(
         include_val=False,
         params_func=lr_poly_params,
-        tune_version="lr_poly_v2",
         optuna_n_jobs=1,
     ),
     "lr_power": TuneConfig(
         include_val=False,
         params_func=lr_power_params,
-        tune_version="lr_power_v1",
         optuna_n_jobs=-1,
     ),
     "lr_rbf": TuneConfig(
         include_val=False,
         params_func=lr_rbf_params,
-        tune_version="lr_rbf_v3",
         optuna_n_jobs=1,
     ),
     "lr_spline": TuneConfig(
         include_val=False,
         params_func=lr_spline_params,
-        tune_version="lr_spline_v1",
         optuna_n_jobs=-1,
     ),
     "lr_trees": TuneConfig(
         include_val=False,
         params_func=lr_trees_params,
-        tune_version="lr_trees_v2",
         optuna_n_jobs=1,
     ),
     "mlp": TuneConfig(
         include_val=True,
         params_func=mlp_params,
-        tune_version="mlp_v1",
         optuna_n_jobs=-1,
     ),
     "nb": TuneConfig(
         include_val=False,
         params_func=nb_params,
-        tune_version="nb_v2",
         optuna_n_jobs=-1,
     ),
     "qda": TuneConfig(
         include_val=False,
         params_func=qda_params,
-        tune_version="qda_v1",
         optuna_n_jobs=-1,
     ),
     "rf": TuneConfig(
         include_val=False,
         params_func=rf_params,
-        tune_version="rf_v1",
         optuna_n_jobs=1,
     ),
     "xgb": TuneConfig(
         include_val=True,
         params_func=xgb_params,
-        tune_version="xgb_v2",
         optuna_n_jobs=-1,
     ),
 }
@@ -693,13 +674,17 @@ def run_tune(
     best_params = dict(study.best_params)
     best_trial = study.best_trial
 
-    if model in ["xgb", "cat", "lgbm"]:
+    if model in ["xgb", "cat", "lgbm", "hgb"]:
         n_estimators = best_trial.user_attrs.get("n_estimators", [])
         best_params.pop("early_stopping_round", None)
         best_params.pop("early_stopping_rounds", None)
 
         if model in ["xgb", "lgbm"]:
             best_params["n_estimators"] = int(median(n_estimators))
+        if model in ["hgb"]:
+            best_params["max_iter"] = int(median(n_estimators))
+            # Without explicit validation data, sklearn creates an internal split rather than ignoring early stopping.
+            best_params["early_stopping"] = False
         else:
             best_params["iterations"] = int(median(n_estimators))
             best_params["use_best_model"] = False  # not needed in production
@@ -821,6 +806,8 @@ def objective(
             n_estimators.append(estimator.get_best_iteration() + 1)
         elif model in ["lgbm"]:
             n_estimators.append(estimator.best_iteration_)
+        elif model == "hgb":
+            n_estimators.append(pipeline.named_steps["model"].n_iter_)
 
         fold_outputs.append(
             split.X.test.select(ID_COLUMN).with_columns(

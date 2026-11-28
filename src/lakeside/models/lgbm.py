@@ -1,5 +1,8 @@
 """lgbm.py"""
 
+from typing import ClassVar
+
+import polars as pl
 from lightgbm import LGBMClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -11,7 +14,9 @@ from lakeside.engineer import (
     extract_booking_id_parts,
     feature_engineer,
 )
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 LGBM_FEATURE_COLUMNS = [
     "Channel",
@@ -146,3 +151,14 @@ LGBM_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class LGBMTrainer(Trainer):
+    """Full-data trainer for lgbm."""
+
+    model_name: ClassVar[ModelType] = "lgbm"
+    model_version: ClassVar[str] = "lgbm_v3"
+    pipeline_template: ClassVar[Pipeline] = LGBM_PIPELINE
+
+    def _fit_pipeline(self, X: pl.DataFrame, y: pl.Series) -> None:
+        self.pipeline.fit(X, y, model__categorical_feature=LGBM_CATEGORICAL_COLUMNS)

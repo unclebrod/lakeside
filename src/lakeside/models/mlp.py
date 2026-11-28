@@ -1,5 +1,9 @@
 """mlp.py"""
 
+from typing import Any, ClassVar
+
+import numpy as np
+import polars as pl
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.neural_network import MLPClassifier
@@ -7,7 +11,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 MLP_FEATURE_COLUMNS = [
     "Channel",
@@ -156,3 +162,28 @@ MLP_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class MLPTrainer(Trainer):
+    """Full-data trainer for mlp."""
+
+    model_name: ClassVar[ModelType] = "mlp"
+    model_version: ClassVar[str] = "mlp_v1"
+    pipeline_template: ClassVar[Pipeline] = MLP_PIPELINE
+
+    def apply_best_params(self, params: dict[str, Any]) -> None:
+        params = dict(params)
+        if "best_epoch" in params:
+            params["max_iter"] = int(params.pop("best_epoch"))
+        if "hidden_layer_sizes" in params:
+            params["hidden_layer_sizes"] = tuple(params["hidden_layer_sizes"])
+        super().apply_best_params(params)
+
+    def _fit_pipeline(self, X: pl.DataFrame, y: pl.Series) -> None:
+        preprocessor = self.pipeline[:-1]
+        estimator = self.pipeline.named_steps["model"]
+        X_transformed = preprocessor.fit_transform(X, y)
+        targets = y.to_numpy()
+        classes = np.unique(targets)
+        for _ in range(estimator.max_iter):
+            estimator.partial_fit(X_transformed, targets, classes=classes)

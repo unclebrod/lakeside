@@ -1,5 +1,7 @@
 """qda.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis
 from sklearn.impute import SimpleImputer
@@ -7,6 +9,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
+from lakeside.types import ModelType
 
 QDA_FEATURE_COLUMNS = [
     "RoomRateUSD",
@@ -52,3 +56,11 @@ QDA_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class QDATrainer(Trainer):
+    """Full-data trainer for qda."""
+
+    model_name: ClassVar[ModelType] = "qda"
+    model_version: ClassVar[str] = "qda_v1"
+    pipeline_template: ClassVar[Pipeline] = QDA_PIPELINE

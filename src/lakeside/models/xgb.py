@@ -1,12 +1,16 @@
 """xgb.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
 from xgboost import XGBClassifier
 
 from lakeside.engineer import add_reservation_context, cast_categories, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 XGB_FEATURE_COLUMNS = [
     "Channel",
@@ -142,3 +146,11 @@ XGB_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class XGBTrainer(Trainer):
+    """Full-data trainer for xgb."""
+
+    model_name: ClassVar[ModelType] = "xgb"
+    model_version: ClassVar[str] = "xgb_v2"
+    pipeline_template: ClassVar[Pipeline] = XGB_PIPELINE

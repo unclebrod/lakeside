@@ -1,5 +1,7 @@
 """knn.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.neighbors import KNeighborsClassifier
@@ -7,7 +9,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 KNN_FEATURE_COLUMNS = [
     "Channel",
@@ -121,3 +125,11 @@ KNN_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class KNNTrainer(Trainer):
+    """Full-data trainer for knn."""
+
+    model_name: ClassVar[ModelType] = "knn"
+    model_version: ClassVar[str] = "knn_v1"
+    pipeline_template: ClassVar[Pipeline] = KNN_PIPELINE

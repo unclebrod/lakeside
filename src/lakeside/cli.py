@@ -2,9 +2,9 @@
 
 from cyclopts import App
 
-from lakeside.models.common import ModelType
 from lakeside.predict import run_predict
 from lakeside.tune import run_tune
+from lakeside.types import ModelType
 
 app = App()
 

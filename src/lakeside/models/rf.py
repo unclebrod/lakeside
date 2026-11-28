@@ -1,12 +1,16 @@
 """rf.py"""
 
+from typing import ClassVar
+
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 
 from lakeside.engineer import add_reservation_context, extract_booking_id_parts, feature_engineer
+from lakeside.trainer import Trainer
 from lakeside.transformers import RelativePriceTransformer
+from lakeside.types import ModelType
 
 RF_FEATURE_COLUMNS = [
     "Channel",
@@ -144,3 +148,11 @@ RF_PIPELINE = Pipeline(
         ),
     ]
 )
+
+
+class RFTrainer(Trainer):
+    """Full-data trainer for rf."""
+
+    model_name: ClassVar[ModelType] = "rf"
+    model_version: ClassVar[str] = "rf_v1"
+    pipeline_template: ClassVar[Pipeline] = RF_PIPELINE
