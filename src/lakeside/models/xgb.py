@@ -2,6 +2,7 @@
 
 from typing import Any, ClassVar
 
+import polars as pl
 from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -150,11 +151,29 @@ XGB_PIPELINE = Pipeline(
 
 
 class XGBTrainer(Trainer):
-    """Full-data trainer for xgb."""
+    """Trainer for xgb."""
 
     model_name: ClassVar[ModelType] = "xgb"
     model_version: ClassVar[str] = "xgb_v2"
     pipeline_template: ClassVar[Pipeline] = XGB_PIPELINE
+
+    def _fit_pipeline(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> None:
+        if X_val is None or y_val is None:
+            super()._fit_pipeline(X, y)
+            return
+        preprocessor = self.pipeline[:-1]
+        estimator = self.pipeline.named_steps["model"]
+        X_train_transformed = preprocessor.fit_transform(X, y)
+        X_val_transformed = preprocessor.transform(X_val)
+        estimator.fit(X_train_transformed, y, eval_set=[(X_val_transformed, y_val)], verbose=False)
+        self.n_estimators_ = estimator.best_iteration + 1
 
 
 def xgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:

@@ -155,14 +155,35 @@ LGBM_PIPELINE = Pipeline(
 
 
 class LGBMTrainer(Trainer):
-    """Full-data trainer for lgbm."""
+    """Trainer for lgbm."""
 
     model_name: ClassVar[ModelType] = "lgbm"
-    model_version: ClassVar[str] = "lgbm_v3"
+    model_version: ClassVar[str] = "lgbm_v4"
     pipeline_template: ClassVar[Pipeline] = LGBM_PIPELINE
 
-    def _fit_pipeline(self, X: pl.DataFrame, y: pl.Series) -> None:
-        self.pipeline.fit(X, y, model__categorical_feature=LGBM_CATEGORICAL_COLUMNS)
+    def _fit_pipeline(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> None:
+        if X_val is None or y_val is None:
+            self.pipeline.fit(X, y, model__categorical_feature=LGBM_CATEGORICAL_COLUMNS)
+            return
+        preprocessor = self.pipeline[:-1]
+        estimator = self.pipeline.named_steps["model"]
+        X_train_transformed = preprocessor.fit_transform(X, y)
+        X_val_transformed = preprocessor.transform(X_val)
+        estimator.fit(
+            X_train_transformed,
+            y,
+            eval_X=X_val_transformed,
+            eval_y=y_val,
+            categorical_feature=LGBM_CATEGORICAL_COLUMNS,
+        )
+        self.n_estimators_ = estimator.best_iteration_
 
 
 def lgbm_params(trial: BaseTrial, seed: int) -> dict[str, Any]:

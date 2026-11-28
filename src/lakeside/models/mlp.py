@@ -1,12 +1,14 @@
 """mlp.py"""
 
-from typing import Any, ClassVar
+from copy import deepcopy
+from typing import Any, ClassVar, Self
 
 import numpy as np
 import polars as pl
 from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.metrics import log_loss
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
@@ -166,21 +168,31 @@ MLP_PIPELINE = Pipeline(
 
 
 class MLPTrainer(Trainer):
-    """Full-data trainer for mlp."""
+    """Trainer for mlp."""
 
     model_name: ClassVar[ModelType] = "mlp"
     model_version: ClassVar[str] = "mlp_v1"
     pipeline_template: ClassVar[Pipeline] = MLP_PIPELINE
 
-    def apply_best_params(self, params: dict[str, Any]) -> None:
+    def set_params(self, params: dict[str, Any]) -> Self:
         params = dict(params)
         if "best_epoch" in params:
             params["max_iter"] = int(params.pop("best_epoch"))
         if "hidden_layer_sizes" in params:
             params["hidden_layer_sizes"] = tuple(params["hidden_layer_sizes"])
-        super().apply_best_params(params)
+        return super().set_params(params)
 
-    def _fit_pipeline(self, X: pl.DataFrame, y: pl.Series) -> None:
+    def _fit_pipeline(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> None:
+        if X_val is not None and y_val is not None:
+            self._fit_with_validation(X, y, X_val, y_val)
+            return
         preprocessor = self.pipeline[:-1]
         estimator = self.pipeline.named_steps["model"]
         X_transformed = preprocessor.fit_transform(X, y)
@@ -188,6 +200,69 @@ class MLPTrainer(Trainer):
         classes = np.unique(targets)
         for _ in range(estimator.max_iter):
             estimator.partial_fit(X_transformed, targets, classes=classes)
+
+    def _fit_with_validation(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        X_val: pl.DataFrame,
+        y_val: pl.Series,
+        *,
+        max_epochs: int = 1_000,
+        patience: int = 30,
+        min_delta: float = 1e-4,
+    ) -> None:
+        preprocessor = self.pipeline[:-1]
+        estimator = self.pipeline.named_steps["model"]
+
+        X_train = preprocessor.fit_transform(X, y)
+        X_val_transformed = preprocessor.transform(X_val)
+
+        y_train = y.to_numpy()
+        y_val_array = y_val.to_numpy()
+        classes = np.unique(y_train)
+
+        best_loss = float("inf")
+        patience_reference = float("inf")
+        best_estimator = None
+        best_epoch = 0
+        stale_epochs = 0
+
+        for epoch in range(1, max_epochs + 1):
+            estimator.partial_fit(
+                X_train,
+                y_train,
+                classes=classes,
+            )
+
+            probabilities = estimator.predict_proba(X_val_transformed)
+            val_loss = log_loss(
+                y_val_array,
+                probabilities,
+                labels=estimator.classes_,
+            )
+
+            if not np.isfinite(val_loss):
+                raise ValueError("Non-finite MLP validation loss")
+
+            # Preserve the actual best model, including small improvements.
+            if val_loss < best_loss:
+                best_loss = val_loss
+                best_epoch = epoch
+                best_estimator = deepcopy(estimator)
+
+            # Reset patience only after a meaningful improvement.
+            if val_loss < patience_reference - min_delta:
+                patience_reference = val_loss
+                stale_epochs = 0
+            else:
+                stale_epochs += 1
+
+            if stale_epochs >= patience:
+                break
+
+        self.pipeline.set_params(model=best_estimator)
+        self.best_epoch_ = best_epoch
 
 
 def mlp_params(trial: BaseTrial, seed: int) -> dict[str, Any]:

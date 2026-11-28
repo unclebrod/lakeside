@@ -2,7 +2,9 @@
 
 from typing import Any, ClassVar
 
+import polars as pl
 from optuna.trial import BaseTrial
+from sklearn import config_context
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.pipeline import Pipeline
@@ -141,11 +143,28 @@ HGB_PIPELINE = Pipeline(
 
 
 class HGBTrainer(Trainer):
-    """Full-data trainer for hgb."""
+    """Trainer for hgb."""
 
     model_name: ClassVar[ModelType] = "hgb"
     model_version: ClassVar[str] = "hgb_v1"
     pipeline_template: ClassVar[Pipeline] = HGB_PIPELINE
+
+    def _fit_pipeline(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> None:
+        if X_val is None or y_val is None:
+            super()._fit_pipeline(X, y)
+            return
+        with config_context(enable_metadata_routing=True):
+            self.pipeline.set_params(transform_input=["X_val"])
+            self.pipeline.named_steps["model"].set_fit_request(X_val=True, y_val=True)
+            self.pipeline.fit(X, y, X_val=X_val, y_val=y_val)
+        self.n_estimators_ = self.pipeline.named_steps["model"].n_iter_
 
 
 def hgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:

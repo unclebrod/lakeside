@@ -1,4 +1,4 @@
-"""Shared full-data fitting and prediction wrapper."""
+"""Shared fitting and prediction wrapper."""
 
 import json
 import logging
@@ -23,12 +23,19 @@ class Trainer:
     model_version: ClassVar[str]
     pipeline_template: ClassVar[Pipeline]
 
-    def __init__(self, pipeline: Pipeline | None = None, *, use_best_params: bool = True) -> None:
+    def __init__(
+        self,
+        pipeline: Pipeline | None = None,
+        *,
+        use_best_params: bool = True,
+    ) -> None:
         self.pipeline = clone(self.pipeline_template if pipeline is None else pipeline)
+        self.n_estimators_: int | None = None
+        self.best_epoch_: int | None = None
         if use_best_params:
             params = self.load_best_params()
             if params is not None:
-                self.apply_best_params(params)
+                self.set_params(params)
 
     def load_best_params(self) -> dict[str, Any] | None:
         """Read the versioned parameter file, falling back to pipeline defaults if absent."""
@@ -40,19 +47,40 @@ class Trainer:
         logger.info("Loaded best parameters from %s", path)
         return params
 
-    def apply_best_params(self, params: dict[str, Any]) -> None:
+    def set_params(self, params: dict[str, Any]) -> Self:
         """Apply estimator arguments and already-qualified pipeline parameters."""
         self.pipeline.set_params(
             **{name if "__" in name else f"model__{name}": value for name, value in params.items()}
         )
-
-    def fit(self, X: pl.DataFrame, y: pl.Series) -> Self:
-        """Start a fresh fit while preserving the configured pipeline parameters."""
-        self.pipeline = clone(self.pipeline)
-        self._fit_pipeline(X, y)
         return self
 
-    def _fit_pipeline(self, X: pl.DataFrame, y: pl.Series) -> None:
+    def fit(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> Self:
+        """Start a fresh fit, optionally using explicit validation data."""
+        self.n_estimators_ = None
+        self.best_epoch_ = None
+        if (X_val is None) != (y_val is None):
+            raise ValueError("Validation features and targets must be supplied together")
+        self.pipeline = clone(self.pipeline)
+        self._fit_pipeline(X, y, X_val=X_val, y_val=y_val)
+        return self
+
+    def _fit_pipeline(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> None:
+        if X_val is not None:
+            raise ValueError(f"Validation fitting is not supported for {self.model_name}")
         self.pipeline.fit(X, y)
 
     def predict(self, X: pl.DataFrame) -> NDArray[Any]:

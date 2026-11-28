@@ -2,6 +2,7 @@
 
 from typing import Any, ClassVar
 
+import polars as pl
 from catboost import CatBoostClassifier
 from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
@@ -173,11 +174,29 @@ CAT_PIPELINE = Pipeline(
 
 
 class CatTrainer(Trainer):
-    """Full-data trainer for cat."""
+    """Trainer for cat."""
 
     model_name: ClassVar[ModelType] = "cat"
     model_version: ClassVar[str] = "cat_v1"
     pipeline_template: ClassVar[Pipeline] = CAT_PIPELINE
+
+    def _fit_pipeline(
+        self,
+        X: pl.DataFrame,
+        y: pl.Series,
+        *,
+        X_val: pl.DataFrame | None = None,
+        y_val: pl.Series | None = None,
+    ) -> None:
+        if X_val is None or y_val is None:
+            super()._fit_pipeline(X, y)
+            return
+        preprocessor = self.pipeline[:-1]
+        estimator = self.pipeline.named_steps["model"]
+        X_train_transformed = preprocessor.fit_transform(X, y)
+        X_val_transformed = preprocessor.transform(X_val)
+        estimator.fit(X_train_transformed, y, eval_set=(X_val_transformed, y_val.to_numpy()), verbose=False)
+        self.n_estimators_ = estimator.get_best_iteration() + 1
 
 
 def cat_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
