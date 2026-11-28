@@ -100,12 +100,6 @@ XGB_CATEGORY_MAP = {
     "ArrivalMonth": list(range(1, 13)),
     "ArrivalSeason": ["Winter", "Spring", "Summer", "Fall"],
 }
-XGB_PARAMS = {
-    "objective": "binary:logistic",
-    "eval_metric": "error",
-    "tree_method": "hist",
-    "enable_categorical": True,
-}
 XGB_COLUMN_SELECTOR = ColumnTransformer(
     transformers=[("features", "passthrough", XGB_FEATURE_COLUMNS)],
     remainder="drop",
@@ -125,6 +119,26 @@ XGB_PIPELINE = Pipeline(
                 kw_args={"category_map": XGB_CATEGORY_MAP},
             ),
         ),
-        ("model", XGBClassifier(**XGB_PARAMS)),
+        (
+            "model",
+            XGBClassifier(
+                objective="binary:logistic",
+                eval_metric="error",
+                tree_method="hist",
+                enable_categorical=True,
+                random_state=42,
+                max_depth=2,
+                subsample=0.8997151877470133,
+                colsample_bytree=0.947870951704094,
+                max_bin=128,
+                max_cat_to_onehot=1,
+                min_child_weight=0.43593761758783667,
+                gamma=0.19386553702404355,
+                learning_rate=0.005065733140843277,
+                reg_alpha=9.055936662898043e-06,
+                reg_lambda=3.803083994619519,
+                n_estimators=3928,
+            ),
+        ),
     ]
 )

@@ -111,10 +111,6 @@ LR_TREES_NUMERIC_COLUMNS = [
     for column in LR_TREES_FEATURE_COLUMNS
     if column not in LR_TREES_CATEGORICAL_COLUMNS and column not in LR_TREES_BINARY_COLUMNS
 ]
-LR_TREES_PARAMS = {
-    "C": 1.0,
-    "fit_intercept": True,
-}
 LR_TREES_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -144,7 +140,26 @@ LR_TREES_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", LR_TREES_PREPROCESSOR),
-        ("embedding", RandomTreesEmbedding(n_estimators=100, random_state=42)),
-        ("model", LogisticRegression(**LR_TREES_PARAMS)),
+        (
+            "embedding",
+            RandomTreesEmbedding(
+                n_estimators=1000,
+                random_state=42,
+                n_jobs=-1,
+                sparse_output=True,
+                max_depth=4,
+                min_samples_leaf=34,
+            ),
+        ),
+        (
+            "model",
+            LogisticRegression(
+                C=0.005205452839938856,
+                fit_intercept=True,
+                solver="lbfgs",
+                l1_ratio=0.0,
+                max_iter=5000,
+            ),
+        ),
     ]
 )

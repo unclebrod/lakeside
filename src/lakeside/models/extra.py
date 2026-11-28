@@ -109,11 +109,6 @@ EXTRA_NUMERIC_COLUMNS = [
     for column in EXTRA_FEATURE_COLUMNS
     if column not in EXTRA_CATEGORICAL_COLUMNS and column not in EXTRA_BINARY_COLUMNS
 ]
-EXTRA_PARAMS = {
-    "n_estimators": 100,
-    "max_depth": None,
-    "random_state": 42,
-}
 EXTRA_PREPROCESSOR = ColumnTransformer(
     transformers=[
         ("numeric", "passthrough", EXTRA_NUMERIC_COLUMNS),
@@ -134,6 +129,20 @@ EXTRA_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", EXTRA_PREPROCESSOR),
-        ("model", ExtraTreesClassifier(**EXTRA_PARAMS)),
+        (
+            "model",
+            ExtraTreesClassifier(
+                n_estimators=1000,
+                max_depth=None,
+                random_state=42,
+                n_jobs=-1,
+                bootstrap=False,
+                class_weight=None,
+                criterion="log_loss",
+                min_samples_leaf=14,
+                min_samples_split=3,
+                max_features=0.8,
+            ),
+        ),
     ]
 )

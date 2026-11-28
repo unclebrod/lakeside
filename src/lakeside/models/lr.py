@@ -108,10 +108,6 @@ LR_BINARY_COLUMNS = [
 LR_NUMERIC_COLUMNS = [
     column for column in LR_FEATURE_COLUMNS if column not in LR_CATEGORICAL_COLUMNS and column not in LR_BINARY_COLUMNS
 ]
-LR_PARAMS = {
-    "C": 1.0,
-    "fit_intercept": True,
-}
 LR_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -141,6 +137,17 @@ LR_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", LR_PREPROCESSOR),
-        ("model", LogisticRegression(**LR_PARAMS)),
+        (
+            "model",
+            LogisticRegression(
+                C=0.28686438655145485,
+                fit_intercept=True,
+                random_state=42,
+                max_iter=5000,
+                solver="saga",
+                l1_ratio=0.9494262308618774,
+                class_weight=None,
+            ),
+        ),
     ]
 )

@@ -80,9 +80,6 @@ KNN_NUMERIC_COLUMNS = [
     for column in KNN_FEATURE_COLUMNS
     if column not in KNN_CATEGORICAL_COLUMNS and column not in KNN_BINARY_COLUMNS
 ]
-KNN_PARAMS = {
-    "n_neighbors": 5,
-}
 KNN_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -112,6 +109,15 @@ KNN_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", KNN_PREPROCESSOR),
-        ("model", KNeighborsClassifier(**KNN_PARAMS)),
+        (
+            "model",
+            KNeighborsClassifier(
+                n_neighbors=140,
+                metric="minkowski",
+                weights="distance",
+                algorithm="brute",
+                p=1,
+            ),
+        ),
     ]
 )

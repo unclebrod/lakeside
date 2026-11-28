@@ -129,10 +129,6 @@ LR_SPLINE_COLUMNS = [
     and column not in LR_SPLINE_BINARY_COLUMNS
     and column not in LR_SPLINE_NUMERIC_COLUMNS
 ]
-LR_SPLINE_PARAMS = {
-    "C": 1.0,
-    "fit_intercept": True,
-}
 SPLINE_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -149,9 +145,9 @@ SPLINE_PREPROCESSOR = ColumnTransformer(
                     (
                         "basis",
                         SplineTransformer(
-                            degree=3,
-                            n_knots=5,
-                            knots="uniform",
+                            degree=2,
+                            n_knots=8,
+                            knots="quantile",
                             include_bias=False,
                             extrapolation="constant",
                             sparse_output=False,
@@ -198,6 +194,17 @@ LR_SPLINE_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", SPLINE_PREPROCESSOR),
-        ("model", LogisticRegression(**LR_SPLINE_PARAMS)),
+        (
+            "model",
+            LogisticRegression(
+                C=0.16514070720070806,
+                fit_intercept=True,
+                random_state=42,
+                solver="saga",
+                l1_ratio=0.8354985083051002,
+                max_iter=5000,
+                class_weight=None,
+            ),
+        ),
     ]
 )

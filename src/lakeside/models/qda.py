@@ -17,9 +17,6 @@ QDA_FEATURE_COLUMNS = [
     "PriorCancellations",
     "LeadTimeDaysLog",
 ]
-QDA_PARAMS = {
-    "reg_param": 0.0,
-}
 QDA_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -42,6 +39,16 @@ QDA_PIPELINE = Pipeline(
         ("feature_engineer", FunctionTransformer(feature_engineer)),
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("preprocess", QDA_PREPROCESSOR),
-        ("model", QuadraticDiscriminantAnalysis(**QDA_PARAMS)),
+        (
+            "model",
+            QuadraticDiscriminantAnalysis(
+                reg_param=0.9994764134340203,
+                solver="svd",
+                shrinkage=None,
+                priors=None,
+                store_covariance=False,
+                tol=0.0001,
+            ),
+        ),
     ]
 )

@@ -46,9 +46,6 @@ NB_FEATURE_COLUMNS = [
     "RateMinusReservationMean",
     "LeadTimeMinusReservationMean",
 ]
-NB_PARAMS = {
-    "var_smoothing": 1e-9,
-}
 NB_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -71,6 +68,6 @@ NB_PIPELINE = Pipeline(
         ("feature_engineer", FunctionTransformer(feature_engineer)),
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("preprocess", NB_PREPROCESSOR),
-        ("model", GaussianNB(**NB_PARAMS)),
+        ("model", GaussianNB(var_smoothing=0.13254884206451145, priors=None)),
     ]
 )

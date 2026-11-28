@@ -111,11 +111,6 @@ ADA_NUMERIC_COLUMNS = [
     for column in ADA_FEATURE_COLUMNS
     if column not in ADA_CATEGORICAL_COLUMNS and column not in ADA_BINARY_COLUMNS
 ]
-ADA_PARAMS = {
-    "n_estimators": 100,
-    "estimator": DecisionTreeClassifier(max_depth=None, random_state=42),
-    "random_state": 42,
-}
 ADA_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -140,6 +135,20 @@ ADA_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", ADA_PREPROCESSOR),
-        ("model", AdaBoostClassifier(**ADA_PARAMS)),
+        (
+            "model",
+            AdaBoostClassifier(
+                n_estimators=637,
+                estimator=DecisionTreeClassifier(
+                    max_depth=5,
+                    random_state=42,
+                    min_samples_leaf=48,
+                    criterion="log_loss",
+                    min_samples_split=38,
+                ),
+                random_state=42,
+                learning_rate=0.1087586756672263,
+            ),
+        ),
     ]
 )

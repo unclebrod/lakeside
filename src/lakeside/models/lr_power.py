@@ -110,10 +110,6 @@ LR_POWER_NUMERIC_COLUMNS = [
     for column in LR_POWER_FEATURE_COLUMNS
     if column not in LR_POWER_CATEGORICAL_COLUMNS and column not in LR_POWER_BINARY_COLUMNS
 ]
-LR_POWER_PARAMS = {
-    "C": 1.0,
-    "fit_intercept": True,
-}
 LR_POWER_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -121,7 +117,7 @@ LR_POWER_PREPROCESSOR = ColumnTransformer(
             Pipeline(
                 [
                     ("impute", SimpleImputer(strategy="mean", keep_empty_features=True)),
-                    ("power", PowerTransformer()),
+                    ("power", PowerTransformer(method="yeo-johnson", standardize=True)),
                 ]
             ),
             LR_POWER_NUMERIC_COLUMNS,
@@ -143,6 +139,17 @@ LR_POWER_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", LR_POWER_PREPROCESSOR),
-        ("model", LogisticRegression(**LR_POWER_PARAMS)),
+        (
+            "model",
+            LogisticRegression(
+                C=0.5160705092886094,
+                fit_intercept=True,
+                random_state=42,
+                max_iter=5000,
+                solver="saga",
+                class_weight=None,
+                l1_ratio=0.1791029390095232,
+            ),
+        ),
     ]
 )

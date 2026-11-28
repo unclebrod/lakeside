@@ -110,12 +110,6 @@ CAT_NUMERIC_COLUMNS = [
     for column in CAT_FEATURE_COLUMNS
     if column not in CAT_CATEGORICAL_COLUMNS and column not in CAT_BINARY_COLUMNS
 ]
-CAT_PARAMS = {
-    "iterations": None,
-    "depth": None,
-    "random_seed": 42,
-    "cat_features": tuple(CAT_CATEGORICAL_COLUMNS),
-}
 CAT_PREPROCESSOR = ColumnTransformer(
     transformers=[
         ("numeric", "passthrough", CAT_NUMERIC_COLUMNS),
@@ -144,6 +138,30 @@ CAT_PIPELINE = Pipeline(
             FunctionTransformer(cast_cats_to_string, kw_args={"categorical_columns": CAT_CATEGORICAL_COLUMNS}),
         ),
         ("preprocess", CAT_PREPROCESSOR),
-        ("model", CatBoostClassifier(**CAT_PARAMS)),
+        (
+            "model",
+            CatBoostClassifier(
+                iterations=429,
+                depth=6,
+                random_seed=42,
+                cat_features=tuple(CAT_CATEGORICAL_COLUMNS),
+                task_type="CPU",
+                loss_function="Logloss",
+                eval_metric="Logloss",
+                grow_policy="SymmetricTree",
+                use_best_model=False,
+                bootstrap_type="Bayesian",
+                thread_count=-1,
+                allow_writing_files=False,
+                verbose=False,
+                learning_rate=0.024896028075444027,
+                l2_leaf_reg=11.899073369777412,
+                random_strength=0.20503524399894862,
+                bagging_temperature=0.5779831797423508,
+                rsm=0.5170008443302527,
+                border_count=254,
+                one_hot_max_size=2,
+            ),
+        ),
     ]
 )

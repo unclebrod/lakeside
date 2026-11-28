@@ -80,9 +80,6 @@ KNN_POWER_NUMERIC_COLUMNS = [
     for column in KNN_POWER_FEATURE_COLUMNS
     if column not in KNN_POWER_CATEGORICAL_COLUMNS and column not in KNN_POWER_BINARY_COLUMNS
 ]
-KNN_POWER_PARAMS = {
-    "n_neighbors": 5,
-}
 KNN_POWER_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -90,7 +87,7 @@ KNN_POWER_PREPROCESSOR = ColumnTransformer(
             Pipeline(
                 [
                     ("impute", SimpleImputer(strategy="mean", keep_empty_features=True)),
-                    ("power", PowerTransformer()),
+                    ("power", PowerTransformer(method="yeo-johnson", standardize=True)),
                 ]
             ),
             KNN_POWER_NUMERIC_COLUMNS,
@@ -112,6 +109,15 @@ KNN_POWER_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", KNN_POWER_PREPROCESSOR),
-        ("model", KNeighborsClassifier(**KNN_POWER_PARAMS)),
+        (
+            "model",
+            KNeighborsClassifier(
+                n_neighbors=147,
+                metric="minkowski",
+                weights="distance",
+                algorithm="ball_tree",
+                p=1,
+            ),
+        ),
     ]
 )

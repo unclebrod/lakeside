@@ -67,10 +67,6 @@ LR_POLY_NUMERIC_COLUMNS = [
     for column in LR_POLY_FEATURE_COLUMNS
     if column not in LR_POLY_CATEGORICAL_COLUMNS and column not in LR_POLY_BINARY_COLUMNS
 ]
-LR_POLY_PARAMS = {
-    "C": 1.0,
-    "fit_intercept": True,
-}
 LR_POLY_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -102,6 +98,18 @@ LR_POLY_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", LR_POLY_PREPROCESSOR),
-        ("model", LogisticRegression(**LR_POLY_PARAMS)),
+        (
+            "model",
+            LogisticRegression(
+                C=0.031091923736533255,
+                fit_intercept=True,
+                random_state=42,
+                solver="saga",
+                l1_ratio=0.9492510563908461,
+                class_weight=None,
+                max_iter=5000,
+                tol=0.0001,
+            ),
+        ),
     ]
 )

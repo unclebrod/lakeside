@@ -17,9 +17,6 @@ LDA_FEATURE_COLUMNS = [
     "PriorCancellations",
     "LeadTimeDaysLog",
 ]
-LDA_PARAMS = {
-    "shrinkage": None,
-}
 LDA_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -42,6 +39,15 @@ LDA_PIPELINE = Pipeline(
         ("feature_engineer", FunctionTransformer(feature_engineer)),
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("preprocess", LDA_PREPROCESSOR),
-        ("model", LinearDiscriminantAnalysis(**LDA_PARAMS)),
+        (
+            "model",
+            LinearDiscriminantAnalysis(
+                shrinkage=0.3061224489795918,
+                solver="lsqr",
+                priors=None,
+                n_components=None,
+                store_covariance=False,
+            ),
+        ),
     ]
 )

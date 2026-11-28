@@ -110,13 +110,6 @@ MLP_NUMERIC_COLUMNS = [
     for column in MLP_FEATURE_COLUMNS
     if column not in MLP_CATEGORICAL_COLUMNS and column not in MLP_BINARY_COLUMNS
 ]
-MLP_PARAMS = {
-    "hidden_layer_sizes": (100,),
-    "activation": "relu",
-    "solver": "adam",
-    "max_iter": 200,
-    "random_state": 42,
-}
 MLP_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -146,6 +139,20 @@ MLP_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", MLP_PREPROCESSOR),
-        ("model", MLPClassifier(**MLP_PARAMS)),
+        (
+            "model",
+            MLPClassifier(
+                hidden_layer_sizes=(64,),
+                activation="tanh",
+                solver="adam",
+                max_iter=91,
+                random_state=42,
+                early_stopping=False,
+                shuffle=True,
+                alpha=0.13754575080437065,
+                learning_rate_init=0.0004236442776509794,
+                batch_size=64,
+            ),
+        ),
     ]
 )

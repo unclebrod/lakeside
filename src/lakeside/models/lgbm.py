@@ -1,7 +1,5 @@
 """lgbm.py"""
 
-from typing import Any
-
 from lightgbm import LGBMClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -100,10 +98,6 @@ LGBM_CATEGORY_MAP = {
     "ArrivalSeason": ["Winter", "Spring", "Summer", "Fall"],
 }
 LGBM_CATEGORICAL_COLUMNS = list(LGBM_CATEGORY_MAP.keys())
-LGBM_PARAMS: dict[str, Any] = {
-    "zero_as_missing": False,
-    "random_state": 42,
-}
 LGBM_COLUMN_SELECTOR = ColumnTransformer(
     transformers=[("features", "passthrough", LGBM_FEATURE_COLUMNS)],
     remainder="drop",
@@ -123,6 +117,32 @@ LGBM_PIPELINE = Pipeline(
                 kw_args={"category_map": LGBM_CATEGORY_MAP},
             ),
         ),
-        ("model", LGBMClassifier(**LGBM_PARAMS)),
+        (
+            "model",
+            LGBMClassifier(
+                zero_as_missing=False,
+                random_state=42,
+                objective="binary",
+                boosting_type="gbdt",
+                metric="binary_logloss",
+                n_estimators=956,
+                first_metric_only=True,
+                max_depth=-1,
+                n_jobs=-1,
+                verbosity=-1,
+                subsample_freq=1,
+                learning_rate=0.009748702808358682,
+                num_leaves=10,
+                min_child_samples=10,
+                subsample=0.7497910836028688,
+                colsample_bytree=0.7270905670940792,
+                reg_alpha=2.387701978094045e-07,
+                reg_lambda=0.012657927197658429,
+                min_split_gain=0.8542848713566802,
+                max_bin=255,
+                cat_smooth=1.224839497199634e-05,
+                cat_l2=0.0002817027332691769,
+            ),
+        ),
     ]
 )

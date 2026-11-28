@@ -111,10 +111,6 @@ LR_RBF_NUMERIC_COLUMNS = [
     for column in LR_RBF_FEATURE_COLUMNS
     if column not in LR_RBF_CATEGORICAL_COLUMNS and column not in LR_RBF_BINARY_COLUMNS
 ]
-LR_RBF_PARAMS = {
-    "C": 1.0,
-    "fit_intercept": True,
-}
 LR_RBF_PREPROCESSOR = ColumnTransformer(
     transformers=[
         (
@@ -148,10 +144,23 @@ LR_RBF_PIPELINE = Pipeline(
             "kernel",
             Nystroem(
                 kernel="rbf",
-                n_components=200,
+                n_components=851,
                 random_state=42,
+                n_jobs=-1,
+                gamma=0.000538695446998598,
             ).set_output(transform="polars"),
         ),
-        ("model", LogisticRegression(**LR_RBF_PARAMS)),
+        (
+            "model",
+            LogisticRegression(
+                C=1416.5276679064425,
+                fit_intercept=True,
+                solver="saga",
+                l1_ratio=0.20477339631290536,
+                max_iter=5000,
+                tol=0.0001,
+                class_weight=None,
+            ),
+        ),
     ]
 )

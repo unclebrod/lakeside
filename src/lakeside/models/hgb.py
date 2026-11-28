@@ -92,11 +92,6 @@ HGB_CATEGORY_MAP = {
     "ArrivalMonth": list(range(1, 13)),
     "ArrivalSeason": ["Winter", "Spring", "Summer", "Fall"],
 }
-HGB_PARAMS = {
-    "max_iter": 100,
-    "max_depth": None,
-    "random_state": 42,
-}
 HGB_COLUMN_SELECTOR = ColumnTransformer(
     transformers=[("features", "passthrough", HGB_FEATURE_COLUMNS)],
     remainder="drop",
@@ -116,6 +111,25 @@ HGB_PIPELINE = Pipeline(
                 kw_args={"category_map": HGB_CATEGORY_MAP},
             ),
         ),
-        ("model", HistGradientBoostingClassifier(**HGB_PARAMS)),
+        (
+            "model",
+            HistGradientBoostingClassifier(
+                max_iter=5000,
+                max_depth=None,
+                random_state=42,
+                loss="log_loss",
+                categorical_features="from_dtype",
+                early_stopping=True,
+                scoring="loss",
+                n_iter_no_change=100,
+                tol=1e-07,
+                learning_rate=0.03814187932264482,
+                max_leaf_nodes=6,
+                min_samples_leaf=6,
+                l2_regularization=4.174867645475996,
+                max_features=0.870342382473285,
+                max_bins=255,
+            ),
+        ),
     ]
 )

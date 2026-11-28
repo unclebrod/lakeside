@@ -107,11 +107,6 @@ RF_BINARY_COLUMNS = [
 RF_NUMERIC_COLUMNS = [
     column for column in RF_FEATURE_COLUMNS if column not in RF_CATEGORICAL_COLUMNS and column not in RF_BINARY_COLUMNS
 ]
-RF_PARAMS = {
-    "n_estimators": 100,
-    "max_depth": None,
-    "random_state": 42,
-}
 RF_PREPROCESSOR = ColumnTransformer(
     transformers=[
         ("numeric", "passthrough", RF_NUMERIC_COLUMNS),
@@ -132,6 +127,20 @@ RF_PIPELINE = Pipeline(
         ("reservation_context", FunctionTransformer(add_reservation_context)),
         ("relative_price", RelativePriceTransformer()),
         ("preprocess", RF_PREPROCESSOR),
-        ("model", RandomForestClassifier(**RF_PARAMS)),
+        (
+            "model",
+            RandomForestClassifier(
+                n_estimators=1000,
+                max_depth=12,
+                random_state=42,
+                n_jobs=-1,
+                class_weight=None,
+                criterion="gini",
+                min_samples_leaf=3,
+                min_samples_split=36,
+                max_features=0.5,
+                max_samples=0.8451799754078488,
+            ),
+        ),
     ]
 )
