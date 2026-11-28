@@ -1,7 +1,8 @@
 """extra.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.pipeline import Pipeline
@@ -158,3 +159,20 @@ class ExtraTrainer(Trainer):
     model_name: ClassVar[ModelType] = "extra"
     model_version: ClassVar[str] = "extra_v1"
     pipeline_template: ClassVar[Pipeline] = EXTRA_PIPELINE
+
+
+def extra_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
+        "n_estimators": trial.suggest_categorical("n_estimators", [1_000]),
+        "bootstrap": trial.suggest_categorical("bootstrap", [False]),
+        # Hyperparameters to be tuned by Optuna
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "criterion": trial.suggest_categorical("criterion", ["log_loss"]),
+        "max_depth": trial.suggest_categorical("max_depth", [None, 5, 8, 12, 20, 30]),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 75, log=True),
+        "min_samples_split": trial.suggest_int("min_samples_split", 2, 10, log=True),
+        "max_features": trial.suggest_categorical("max_features", [None, 0.5, 0.8, 1.0]),
+    }

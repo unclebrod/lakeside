@@ -1,7 +1,8 @@
 """lr_spline.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -220,3 +221,27 @@ class LRSplineTrainer(Trainer):
     model_name: ClassVar[ModelType] = "lr_spline"
     model_version: ClassVar[str] = "lr_spline_v1"
     pipeline_template: ClassVar[Pipeline] = LR_SPLINE_PIPELINE
+
+
+def lr_spline_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Logistic regression
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.5, 1.0),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "C": trial.suggest_float("C", 1e-3, 100, log=True),
+        # Spline representation
+        "preprocess__spline__basis__n_knots": trial.suggest_int("preprocess__spline__basis__n_knots", 3, 12),
+        "preprocess__spline__basis__degree": trial.suggest_int("preprocess__spline__basis__degree", 2, 6),
+        "preprocess__spline__basis__knots": trial.suggest_categorical("preprocess__spline__basis__knots", ["quantile"]),
+        "preprocess__spline__basis__include_bias": trial.suggest_categorical(
+            "preprocess__spline__basis__include_bias", [False]
+        ),
+        "preprocess__spline__basis__extrapolation": trial.suggest_categorical(
+            "preprocess__spline__basis__extrapolation",
+            ["constant", "linear"],
+        ),
+    }

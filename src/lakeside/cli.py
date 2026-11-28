@@ -29,6 +29,7 @@ def tune(
     n_trials: int = 100,
     study_name: str | None = None,
     load_if_exists: bool = True,
+    show_plots: bool = True,
 ):
     run_tune(
         model=model,
@@ -36,4 +37,5 @@ def tune(
         n_trials=n_trials,
         study_name=study_name,
         load_if_exists=load_if_exists,
+        show_plots=show_plots,
     )

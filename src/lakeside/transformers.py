@@ -1,11 +1,13 @@
 """transformers.py"""
 
+from typing import Self
+
 import polars as pl
 from sklearn.base import BaseEstimator, TransformerMixin
 
 
 class RelativePriceTransformer(BaseEstimator, TransformerMixin):
-    def fit(self, X, y=None):
+    def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> Self:
         self.month_by_channel_ = X.group_by("ArrivalMonth", "Channel").agg(
             MonthChannelMedianRate=pl.col("RoomRateUSD").median(),
             MonthChannelMedianLeadTimeDays=pl.col("LeadTimeDays").median(),
@@ -68,7 +70,7 @@ class RelativePriceTransformer(BaseEstimator, TransformerMixin):
         )
         return self
 
-    def transform(self, X):
+    def transform(self, X: pl.DataFrame) -> pl.DataFrame:
         return (
             X.join(
                 self.deposit_type_by_loyalty_tier_,

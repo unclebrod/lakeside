@@ -1,4 +1,4 @@
-"""common.py"""
+"""registry.py"""
 
 from sklearn.pipeline import Pipeline
 

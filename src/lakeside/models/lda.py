@@ -1,7 +1,9 @@
 """lda.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+import numpy as np
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.impute import SimpleImputer
@@ -63,3 +65,18 @@ class LDATrainer(Trainer):
     model_name: ClassVar[ModelType] = "lda"
     model_version: ClassVar[str] = "lda_v1"
     pipeline_template: ClassVar[Pipeline] = LDA_PIPELINE
+
+
+def lda_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    _ = seed
+    shrinkage_choices: list[str | float | None] = [None, "auto"]
+    shrinkage_choices.extend(np.linspace(0.0, 1.0, 50).tolist())
+    return {
+        # Static parameters that are not tuned
+        "solver": trial.suggest_categorical("solver", ["lsqr"]),
+        "priors": trial.suggest_categorical("priors", [None]),
+        "n_components": trial.suggest_categorical("n_components", [None]),
+        "store_covariance": trial.suggest_categorical("store_covariance", [False]),
+        # Hyperparameters to be tuned by Optuna
+        "shrinkage": trial.suggest_categorical("shrinkage", shrinkage_choices),
+    }

@@ -1,7 +1,8 @@
 """nb.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.naive_bayes import GaussianNB
@@ -83,3 +84,13 @@ class NBTrainer(Trainer):
     model_name: ClassVar[ModelType] = "nb"
     model_version: ClassVar[str] = "nb_v2"
     pipeline_template: ClassVar[Pipeline] = NB_PIPELINE
+
+
+def nb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "priors": trial.suggest_categorical("priors", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "var_smoothing": trial.suggest_float("var_smoothing", 1e-12, 1.0, log=True),
+    }

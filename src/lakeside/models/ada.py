@@ -1,7 +1,8 @@
 """ada.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import AdaBoostClassifier
 from sklearn.impute import SimpleImputer
@@ -164,3 +165,19 @@ class AdaTrainer(Trainer):
     model_name: ClassVar[ModelType] = "ada"
     model_version: ClassVar[str] = "ada_v1"
     pipeline_template: ClassVar[Pipeline] = ADA_PIPELINE
+
+
+def ada_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # AdaBoostClassifier parameters
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "n_estimators": trial.suggest_int("n_estimators", 50, 5_000, log=True),
+        "learning_rate": trial.suggest_float("learning_rate", 0.0001, 10.0, log=True),
+        # DecisionTreeClassifier parameters within the AdaBoost pipeline estimator
+        "model__estimator__max_depth": trial.suggest_int("model__estimator__max_depth", 1, 5),
+        "model__estimator__min_samples_leaf": trial.suggest_int("model__estimator__min_samples_leaf", 1, 50, log=True),
+        "model__estimator__criterion": trial.suggest_categorical("model__estimator__criterion", ["gini", "log_loss"]),
+        "model__estimator__min_samples_split": trial.suggest_int(
+            "model__estimator__min_samples_split", 2, 50, log=True
+        ),
+    }

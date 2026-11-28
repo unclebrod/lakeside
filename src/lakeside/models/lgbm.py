@@ -1,9 +1,10 @@
 """lgbm.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import polars as pl
 from lightgbm import LGBMClassifier
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
@@ -162,3 +163,33 @@ class LGBMTrainer(Trainer):
 
     def _fit_pipeline(self, X: pl.DataFrame, y: pl.Series) -> None:
         self.pipeline.fit(X, y, model__categorical_feature=LGBM_CATEGORICAL_COLUMNS)
+
+
+def lgbm_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "objective": trial.suggest_categorical("objective", ["binary"]),
+        "boosting_type": trial.suggest_categorical("boosting_type", ["gbdt"]),
+        "metric": trial.suggest_categorical("metric", ["binary_logloss"]),
+        "n_estimators": trial.suggest_categorical("n_estimators", [10_000]),
+        "early_stopping_round": trial.suggest_categorical("early_stopping_round", [100]),
+        "first_metric_only": trial.suggest_categorical("first_metric_only", [True]),
+        "max_depth": trial.suggest_categorical("max_depth", [-1]),
+        "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
+        "verbosity": trial.suggest_categorical("verbosity", [-1]),
+        "zero_as_missing": trial.suggest_categorical("zero_as_missing", [False]),
+        "subsample_freq": trial.suggest_categorical("subsample_freq", [1]),
+        # Hyperparameters to be tuned by Optuna
+        "learning_rate": trial.suggest_float("learning_rate", 0.001, 0.1, log=True),
+        "num_leaves": trial.suggest_int("num_leaves", 3, 50, log=True),
+        "min_child_samples": trial.suggest_int("min_child_samples", 5, 25, log=True),
+        "subsample": trial.suggest_float("subsample", 0.5, 1.0),
+        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.5, 1.0),
+        "reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 1.0, log=True),
+        "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True),
+        "min_split_gain": trial.suggest_float("min_split_gain", 0.0, 1.0),
+        "max_bin": trial.suggest_categorical("max_bin", [63, 127, 255]),
+        "cat_smooth": trial.suggest_float("cat_smooth", 1e-8, 1.0, log=True),
+        "cat_l2": trial.suggest_float("cat_l2", 1e-6, 10.0, log=True),
+    }

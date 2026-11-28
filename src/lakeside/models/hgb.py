@@ -1,7 +1,8 @@
 """hgb.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.pipeline import Pipeline
@@ -145,3 +146,25 @@ class HGBTrainer(Trainer):
     model_name: ClassVar[ModelType] = "hgb"
     model_version: ClassVar[str] = "hgb_v1"
     pipeline_template: ClassVar[Pipeline] = HGB_PIPELINE
+
+
+def hgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "loss": trial.suggest_categorical("loss", ["log_loss"]),
+        "categorical_features": trial.suggest_categorical("categorical_features", ["from_dtype"]),
+        "early_stopping": trial.suggest_categorical("early_stopping", [True]),
+        "scoring": trial.suggest_categorical("scoring", ["loss"]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "n_iter_no_change": trial.suggest_categorical("n_iter_no_change", [100]),
+        "tol": trial.suggest_categorical("tol", [1e-7]),
+        "max_depth": trial.suggest_categorical("max_depth", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.5, log=True),
+        "max_leaf_nodes": trial.suggest_int("max_leaf_nodes", 3, 20, log=True),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 100, log=True),
+        "l2_regularization": trial.suggest_float("l2_regularization", 1.0, 100.0, log=True),
+        "max_features": trial.suggest_float("max_features", 0.8, 1.0),
+        "max_bins": trial.suggest_categorical("max_bins", [128, 255]),
+    }

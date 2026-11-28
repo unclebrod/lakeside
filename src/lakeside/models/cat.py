@@ -1,8 +1,9 @@
 """cat.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from catboost import CatBoostClassifier
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
@@ -177,3 +178,30 @@ class CatTrainer(Trainer):
     model_name: ClassVar[ModelType] = "cat"
     model_version: ClassVar[str] = "cat_v1"
     pipeline_template: ClassVar[Pipeline] = CAT_PIPELINE
+
+
+def cat_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_seed": trial.suggest_categorical("random_seed", [seed]),
+        "task_type": trial.suggest_categorical("task_type", ["CPU"]),
+        "loss_function": trial.suggest_categorical("loss_function", ["Logloss"]),
+        "eval_metric": trial.suggest_categorical("eval_metric", ["Logloss"]),
+        "grow_policy": trial.suggest_categorical("grow_policy", ["SymmetricTree"]),
+        "iterations": trial.suggest_categorical("iterations", [10_000]),
+        "early_stopping_rounds": trial.suggest_categorical("early_stopping_rounds", [100]),
+        "use_best_model": trial.suggest_categorical("use_best_model", [True]),
+        "bootstrap_type": trial.suggest_categorical("bootstrap_type", ["Bayesian"]),
+        "thread_count": trial.suggest_categorical("thread_count", [-1]),
+        "allow_writing_files": trial.suggest_categorical("allow_writing_files", [False]),
+        "verbose": trial.suggest_categorical("verbose", [False]),
+        # Hyperparameters to be tuned by Optuna
+        "depth": trial.suggest_int("depth", 2, 12),
+        "learning_rate": trial.suggest_float("learning_rate", 0.0001, 1.0, log=True),
+        "l2_leaf_reg": trial.suggest_float("l2_leaf_reg", 0.1, 100.0, log=True),
+        "random_strength": trial.suggest_float("random_strength", 0.0, 10.0),
+        "bagging_temperature": trial.suggest_float("bagging_temperature", 0.0, 10.0),
+        "rsm": trial.suggest_float("rsm", 0.5, 1.0),
+        "border_count": trial.suggest_categorical("border_count", [64, 128, 254]),
+        "one_hot_max_size": trial.suggest_categorical("one_hot_max_size", [2, 4, 8, 16]),
+    }

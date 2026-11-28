@@ -1,7 +1,8 @@
 """lr_rbf.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.kernel_approximation import Nystroem
@@ -176,3 +177,24 @@ class LRRBFTrainer(Trainer):
     model_name: ClassVar[ModelType] = "lr_rbf"
     model_version: ClassVar[str] = "lr_rbf_v3"
     pipeline_template: ClassVar[Pipeline] = LR_RBF_PIPELINE
+
+
+def lr_rbf_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static kernel configuration
+        "kernel__kernel": trial.suggest_categorical("kernel__kernel", ["rbf"]),
+        "kernel__random_state": trial.suggest_categorical("kernel__random_state", [seed]),
+        "kernel__n_jobs": trial.suggest_categorical("kernel__n_jobs", [-1]),
+        # Tuned kernel parameters
+        "kernel__n_components": trial.suggest_int("kernel__n_components", 500, 1000),
+        "kernel__gamma": trial.suggest_float("kernel__gamma", 1e-4, 0.01, log=True),
+        # Static logistic configuration
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "tol": trial.suggest_categorical("tol", [1e-4]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        # Tuned logistic regularization
+        "C": trial.suggest_float("C", 1.0, 1e4, log=True),
+    }

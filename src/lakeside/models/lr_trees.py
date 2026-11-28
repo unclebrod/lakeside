@@ -1,7 +1,8 @@
 """lr_trees.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomTreesEmbedding
 from sklearn.impute import SimpleImputer
@@ -175,3 +176,21 @@ class LRTreesTrainer(Trainer):
     model_name: ClassVar[ModelType] = "lr_trees"
     model_version: ClassVar[str] = "lr_trees_v2"
     pipeline_template: ClassVar[Pipeline] = LR_TREES_PIPELINE
+
+
+def lr_trees_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Random trees embedding parameters
+        "embedding__random_state": trial.suggest_categorical("embedding__random_state", [seed]),
+        "embedding__n_jobs": trial.suggest_categorical("embedding__n_jobs", [-1]),
+        "embedding__sparse_output": trial.suggest_categorical("embedding__sparse_output", [True]),
+        "embedding__n_estimators": trial.suggest_categorical("embedding__n_estimators", [200, 300, 400, 500, 1000]),
+        "embedding__max_depth": trial.suggest_int("embedding__max_depth", 2, 6),
+        "embedding__min_samples_leaf": trial.suggest_int("embedding__min_samples_leaf", 5, 50, log=True),
+        # Logistic regression parameters
+        "solver": trial.suggest_categorical("solver", ["lbfgs"]),
+        "l1_ratio": trial.suggest_categorical("l1_ratio", [0.0]),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "C": trial.suggest_float("C", 1e-4, 50, log=True),
+    }

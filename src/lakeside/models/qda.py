@@ -1,7 +1,8 @@
 """qda.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis
 from sklearn.impute import SimpleImputer
@@ -64,3 +65,17 @@ class QDATrainer(Trainer):
     model_name: ClassVar[ModelType] = "qda"
     model_version: ClassVar[str] = "qda_v1"
     pipeline_template: ClassVar[Pipeline] = QDA_PIPELINE
+
+
+def qda_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "solver": trial.suggest_categorical("solver", ["svd"]),
+        "shrinkage": trial.suggest_categorical("shrinkage", [None]),
+        "priors": trial.suggest_categorical("priors", [None]),
+        "store_covariance": trial.suggest_categorical("store_covariance", [False]),
+        "tol": trial.suggest_categorical("tol", [1e-4]),
+        # Hyperparameters to be tuned by Optuna
+        "reg_param": trial.suggest_float("reg_param", 0.0, 1.0),
+    }

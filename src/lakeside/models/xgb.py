@@ -1,7 +1,8 @@
 """xgb.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer
@@ -154,3 +155,27 @@ class XGBTrainer(Trainer):
     model_name: ClassVar[ModelType] = "xgb"
     model_version: ClassVar[str] = "xgb_v2"
     pipeline_template: ClassVar[Pipeline] = XGB_PIPELINE
+
+
+def xgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "n_estimators": 10_000,
+        "early_stopping_rounds": 100,
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "objective": trial.suggest_categorical("objective", ["binary:logistic"]),
+        "tree_method": trial.suggest_categorical("tree_method", ["hist"]),
+        "enable_categorical": trial.suggest_categorical("enable_categorical", [True]),
+        "eval_metric": ["error", "logloss"],  # records both, but will stop on log loss
+        # Hyperparameters to be tuned by Optuna
+        "max_depth": trial.suggest_int("max_depth", 1, 6),
+        "subsample": trial.suggest_float("subsample", 0.8, 1.0),
+        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.8, 1.0),
+        "max_bin": trial.suggest_categorical("max_bin", [96, 128, 160]),
+        "max_cat_to_onehot": trial.suggest_categorical("max_cat_to_onehot", [1, 4]),
+        "min_child_weight": trial.suggest_float("min_child_weight", 0.01, 1.0, log=True),
+        "gamma": trial.suggest_float("gamma", 1e-4, 1.0, log=True),
+        "learning_rate": trial.suggest_float("learning_rate", 1e-4, 0.5, log=True),
+        "reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 0.1, log=True),
+        "reg_lambda": trial.suggest_float("reg_lambda", 1e-2, 100.0, log=True),
+    }

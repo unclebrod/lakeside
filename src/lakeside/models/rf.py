@@ -1,7 +1,8 @@
 """rf.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
@@ -156,3 +157,20 @@ class RFTrainer(Trainer):
     model_name: ClassVar[ModelType] = "rf"
     model_version: ClassVar[str] = "rf_v1"
     pipeline_template: ClassVar[Pipeline] = RF_PIPELINE
+
+
+def rf_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "n_estimators": trial.suggest_categorical("n_estimators", [1_000]),
+        "n_jobs": trial.suggest_categorical("n_jobs", [-1]),
+        # Hyperparameters to be tuned by Optuna
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "criterion": trial.suggest_categorical("criterion", ["gini", "log_loss"]),
+        "max_depth": trial.suggest_categorical("max_depth", [8, 12, 20, 30, 50]),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 20, log=True),
+        "min_samples_split": trial.suggest_int("min_samples_split", 10, 100, log=True),
+        "max_features": trial.suggest_categorical("max_features", [None, 0.2, 0.5, 0.8, 1.0]),
+        "max_samples": trial.suggest_float("max_samples", 0.7, 1.0),
+    }

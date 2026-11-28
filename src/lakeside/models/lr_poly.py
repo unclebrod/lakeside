@@ -1,7 +1,8 @@
 """lr_poly.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -125,3 +126,27 @@ class LRPolyTrainer(Trainer):
     model_name: ClassVar[ModelType] = "lr_poly"
     model_version: ClassVar[str] = "lr_poly_v2"
     pipeline_template: ClassVar[Pipeline] = LR_POLY_PIPELINE
+
+
+def lr_poly_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static logistic parameters
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "tol": trial.suggest_categorical("tol", [1e-4]),
+        # Logistic regularization
+        "C": trial.suggest_float("C", 1e-6, 1e3, log=True),
+        # Polynomial representation
+        "preprocess__numeric__poly__degree": trial.suggest_int("preprocess__numeric__poly__degree", 2, 4),
+        "preprocess__numeric__poly__interaction_only": trial.suggest_categorical(
+            "preprocess__numeric__poly__interaction_only",
+            [True, False],
+        ),
+        "preprocess__numeric__poly__include_bias": trial.suggest_categorical(
+            "preprocess__numeric__poly__include_bias", [False]
+        ),
+    }

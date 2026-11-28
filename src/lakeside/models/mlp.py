@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 import polars as pl
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.neural_network import MLPClassifier
@@ -187,3 +188,22 @@ class MLPTrainer(Trainer):
         classes = np.unique(targets)
         for _ in range(estimator.max_iter):
             estimator.partial_fit(X_transformed, targets, classes=classes)
+
+
+def mlp_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    n_layers = trial.suggest_int("n_layers", 1, 3)
+    return {
+        # Static parameters that are not tuned
+        "solver": trial.suggest_categorical("solver", ["adam"]),
+        "early_stopping": trial.suggest_categorical("early_stopping", [False]),
+        "shuffle": trial.suggest_categorical("shuffle", [True]),
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        # Hyperparameters to be tuned by Optuna
+        "hidden_layer_sizes": tuple(
+            trial.suggest_categorical(f"units_layer_{i}", [32, 64, 128]) for i in range(n_layers)
+        ),
+        "activation": trial.suggest_categorical("activation", ["relu", "tanh"]),
+        "alpha": trial.suggest_float("alpha", 1e-6, 10.0, log=True),
+        "learning_rate_init": trial.suggest_float("learning_rate_init", 1e-4, 1e-2, log=True),
+        "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256]),
+    }

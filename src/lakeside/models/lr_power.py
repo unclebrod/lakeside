@@ -1,7 +1,8 @@
 """lr_power.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -165,3 +166,24 @@ class LRPowerTrainer(Trainer):
     model_name: ClassVar[ModelType] = "lr_power"
     model_version: ClassVar[str] = "lr_power_v1"
     pipeline_template: ClassVar[Pipeline] = LR_POWER_PIPELINE
+
+
+def lr_power_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "C": trial.suggest_float("C", 1e-3, 100, log=True),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+        # Power transformation parameters
+        "preprocess__numeric__power__method": trial.suggest_categorical(
+            "preprocess__numeric__power__method", ["yeo-johnson"]
+        ),
+        "preprocess__numeric__power__standardize": trial.suggest_categorical(
+            "preprocess__numeric__power__standardize", [True]
+        ),
+    }

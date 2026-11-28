@@ -1,7 +1,8 @@
 """knn.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.neighbors import KNeighborsClassifier
@@ -133,3 +134,16 @@ class KNNTrainer(Trainer):
     model_name: ClassVar[ModelType] = "knn"
     model_version: ClassVar[str] = "knn_v1"
     pipeline_template: ClassVar[Pipeline] = KNN_PIPELINE
+
+
+def knn_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "metric": trial.suggest_categorical("metric", ["minkowski"]),
+        # Hyperparameters to be tuned by Optuna
+        "n_neighbors": trial.suggest_int("n_neighbors", 1, 1_000, log=True),
+        "weights": trial.suggest_categorical("weights", ["uniform", "distance"]),
+        "algorithm": trial.suggest_categorical("algorithm", ["ball_tree", "kd_tree", "brute"]),
+        "p": trial.suggest_categorical("p", [1, 1.5, 2, 3]),
+    }

@@ -4,7 +4,7 @@ import polars as pl
 
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.loading import load_test, load_train
-from lakeside.models.common import MODEL_TRAINER_MAP
+from lakeside.models.registry import MODEL_TRAINER_MAP
 from lakeside.paths import OUTPUT_DIR
 from lakeside.types import ModelType
 

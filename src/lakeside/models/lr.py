@@ -1,7 +1,8 @@
 """lr.py"""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
+from optuna.trial import BaseTrial
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -163,3 +164,17 @@ class LRTrainer(Trainer):
     model_name: ClassVar[ModelType] = "lr"
     model_version: ClassVar[str] = "lr_v1"
     pipeline_template: ClassVar[Pipeline] = LR_PIPELINE
+
+
+def lr_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "C": trial.suggest_float("C", 1e-4, 100, log=True),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+    }
