@@ -1,4 +1,4 @@
-"""mlp.py"""
+"""Configure features, training, and tuning for multilayer perceptron classification."""
 
 from copy import deepcopy
 from typing import Any, ClassVar, Self
@@ -168,13 +168,14 @@ MLP_PIPELINE = Pipeline(
 
 
 class MLPTrainer(Trainer):
-    """Trainer for mlp."""
+    """Fit and predict using the pipeline for multilayer perceptron classification."""
 
     model_name: ClassVar[ModelType] = "mlp"
     model_version: ClassVar[str] = "mlp_v1"
     pipeline_template: ClassVar[Pipeline] = MLP_PIPELINE
 
     def set_params(self, params: dict[str, Any]) -> Self:
+        """Suggest Optuna parameters for multilayer perceptron classification."""
         params = dict(params)
         if "best_epoch" in params:
             params["max_iter"] = int(params.pop("best_epoch"))
@@ -266,6 +267,7 @@ class MLPTrainer(Trainer):
 
 
 def mlp_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for multilayer perceptron classification."""
     n_layers = trial.suggest_int("n_layers", 1, 3)
     return {
         # Static parameters that are not tuned

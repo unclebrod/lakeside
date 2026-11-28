@@ -1,4 +1,4 @@
-"""lr_rbf.py"""
+"""Configure features, training, and tuning for logistic regression with a Nystroem RBF approximation."""
 
 from typing import Any, ClassVar
 
@@ -172,7 +172,7 @@ LR_RBF_PIPELINE = Pipeline(
 
 
 class LRRBFTrainer(Trainer):
-    """Full-data trainer for lr_rbf."""
+    """Fit and predict using the pipeline for logistic regression with a Nystroem RBF approximation."""
 
     model_name: ClassVar[ModelType] = "lr_rbf"
     model_version: ClassVar[str] = "lr_rbf_v3"
@@ -180,6 +180,7 @@ class LRRBFTrainer(Trainer):
 
 
 def lr_rbf_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for logistic regression with a Nystroem RBF approximation."""
     return {
         # Static kernel configuration
         "kernel__kernel": trial.suggest_categorical("kernel__kernel", ["rbf"]),

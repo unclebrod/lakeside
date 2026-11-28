@@ -1,4 +1,4 @@
-"""ada.py"""
+"""Configure features, training, and tuning for AdaBoost."""
 
 from typing import Any, ClassVar
 
@@ -160,7 +160,7 @@ ADA_PIPELINE = Pipeline(
 
 
 class AdaTrainer(Trainer):
-    """Full-data trainer for ada."""
+    """Fit and predict using the pipeline for AdaBoost."""
 
     model_name: ClassVar[ModelType] = "ada"
     model_version: ClassVar[str] = "ada_v1"
@@ -168,6 +168,7 @@ class AdaTrainer(Trainer):
 
 
 def ada_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for AdaBoost."""
     return {
         # AdaBoostClassifier parameters
         "random_state": trial.suggest_categorical("random_state", [seed]),

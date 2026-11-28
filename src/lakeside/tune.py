@@ -1,4 +1,4 @@
-"""tune.py"""
+"""Run Optuna studies, score grouped folds, and export best parameters and OOF predictions."""
 
 import json
 from collections.abc import Callable
@@ -44,6 +44,8 @@ from lakeside.types import ModelType
 
 @dataclass(slots=True, kw_only=True)
 class TuneConfig:
+    """Configure validation splitting, parameter suggestions, and Optuna trial concurrency for a model."""
+
     include_val: bool
     params_func: Callable[[BaseTrial, int], dict[str, Any]]
     optuna_n_jobs: int
@@ -149,7 +151,7 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
 
 
 def prepare_best_params(model: ModelType, best_trial: FrozenTrial, seed: int) -> dict[str, Any]:
-    """Convert a completed trial into parameters for final training."""
+    """Convert a completed trial into final-training parameters using its recorded iteration counts."""
     best_params = dict(best_trial.params)
 
     if model in ["xgb", "cat", "lgbm", "hgb"]:
@@ -192,6 +194,7 @@ def run_tune(
     load_if_exists: bool = True,
     show_plots: bool = True,
 ):
+    """Optimize grouped-fold accuracy and export the best parameters and OOF predictions, optionally showing plots."""
     if study_name is not None and model not in study_name:
         raise ValueError(f"Study name '{study_name}' must include the model name '{model}'")
 
@@ -263,6 +266,7 @@ def objective(
     seed: int,
     out_of_fold_dict: dict[int, pl.DataFrame],
 ) -> float:
+    """Evaluate one trial across grouped folds and retain its OOF probabilities and fitted iteration counts."""
     tune_config = TUNE_CONFIG_MAP[model]
     trial_params = tune_config.params_func(trial, seed)
 
@@ -325,6 +329,7 @@ def save_best_oof(
     out_of_fold_dict: dict[int, pl.DataFrame],
     output_path: Path,
 ):
+    """Remove a trial's pending predictions and save them if it is the study's completed best trial."""
     oof_frame = out_of_fold_dict.pop(trial.number, None)
 
     if oof_frame is None or trial.state != optuna.trial.TrialState.COMPLETE:

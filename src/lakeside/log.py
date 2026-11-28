@@ -1,4 +1,4 @@
-"""log.py"""
+"""Configure console logging with Rich formatting and tracebacks."""
 
 import logging
 
@@ -7,7 +7,7 @@ from rich.logging import RichHandler
 
 
 def configure_logging(*, level: int = logging.INFO, console_width: int = 100) -> None:
-    """Configure logging for the application."""
+    """Configure Rich console logging at the requested level and width."""
     logging.basicConfig(
         level=level,
         format="%(message)s",

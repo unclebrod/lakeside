@@ -1,4 +1,4 @@
-"""lr_poly.py"""
+"""Configure features, training, and tuning for logistic regression with polynomial features."""
 
 from typing import Any, ClassVar
 
@@ -121,7 +121,7 @@ LR_POLY_PIPELINE = Pipeline(
 
 
 class LRPolyTrainer(Trainer):
-    """Full-data trainer for lr_poly."""
+    """Fit and predict using the pipeline for logistic regression with polynomial features."""
 
     model_name: ClassVar[ModelType] = "lr_poly"
     model_version: ClassVar[str] = "lr_poly_v2"
@@ -129,6 +129,7 @@ class LRPolyTrainer(Trainer):
 
 
 def lr_poly_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for logistic regression with polynomial features."""
     return {
         # Static logistic parameters
         "random_state": trial.suggest_categorical("random_state", [seed]),

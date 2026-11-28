@@ -1,4 +1,4 @@
-"""Shared model identifiers."""
+"""Define the supported model identifiers used across training and prediction."""
 
 from typing import Literal
 

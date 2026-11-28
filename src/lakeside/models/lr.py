@@ -1,4 +1,4 @@
-"""lr.py"""
+"""Configure features, training, and tuning for logistic regression."""
 
 from typing import Any, ClassVar
 
@@ -159,7 +159,7 @@ LR_PIPELINE = Pipeline(
 
 
 class LRTrainer(Trainer):
-    """Full-data trainer for lr."""
+    """Fit and predict using the pipeline for logistic regression."""
 
     model_name: ClassVar[ModelType] = "lr"
     model_version: ClassVar[str] = "lr_v1"
@@ -167,6 +167,7 @@ class LRTrainer(Trainer):
 
 
 def lr_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for logistic regression."""
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),

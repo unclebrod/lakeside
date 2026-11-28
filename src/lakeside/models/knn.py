@@ -1,4 +1,4 @@
-"""knn.py"""
+"""Configure features, training, and tuning for nearest neighbors."""
 
 from typing import Any, ClassVar
 
@@ -129,7 +129,7 @@ KNN_PIPELINE = Pipeline(
 
 
 class KNNTrainer(Trainer):
-    """Full-data trainer for knn."""
+    """Fit and predict using the pipeline for nearest neighbors."""
 
     model_name: ClassVar[ModelType] = "knn"
     model_version: ClassVar[str] = "knn_v1"
@@ -137,6 +137,7 @@ class KNNTrainer(Trainer):
 
 
 def knn_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for nearest neighbors."""
     _ = seed
     return {
         # Static parameters that are not tuned

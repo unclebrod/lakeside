@@ -1,4 +1,4 @@
-"""paths.py"""
+"""Define project, competition data, and model output directories."""
 
 from pathlib import Path
 

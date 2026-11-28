@@ -1,4 +1,4 @@
-"""lr_spline.py"""
+"""Configure features, training, and tuning for logistic regression with spline features."""
 
 from typing import Any, ClassVar
 
@@ -216,7 +216,7 @@ LR_SPLINE_PIPELINE = Pipeline(
 
 
 class LRSplineTrainer(Trainer):
-    """Full-data trainer for lr_spline."""
+    """Fit and predict using the pipeline for logistic regression with spline features."""
 
     model_name: ClassVar[ModelType] = "lr_spline"
     model_version: ClassVar[str] = "lr_spline_v1"
@@ -224,6 +224,7 @@ class LRSplineTrainer(Trainer):
 
 
 def lr_spline_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for logistic regression with spline features."""
     return {
         # Logistic regression
         "random_state": trial.suggest_categorical("random_state", [seed]),

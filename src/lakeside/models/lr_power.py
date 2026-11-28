@@ -1,4 +1,4 @@
-"""lr_power.py"""
+"""Configure features, training, and tuning for logistic regression with power transformations."""
 
 from typing import Any, ClassVar
 
@@ -161,7 +161,7 @@ LR_POWER_PIPELINE = Pipeline(
 
 
 class LRPowerTrainer(Trainer):
-    """Full-data trainer for lr_power."""
+    """Fit and predict using the pipeline for logistic regression with power transformations."""
 
     model_name: ClassVar[ModelType] = "lr_power"
     model_version: ClassVar[str] = "lr_power_v1"
@@ -169,6 +169,7 @@ class LRPowerTrainer(Trainer):
 
 
 def lr_power_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for logistic regression with power transformations."""
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),

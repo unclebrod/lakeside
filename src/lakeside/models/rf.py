@@ -1,4 +1,4 @@
-"""rf.py"""
+"""Configure features, training, and tuning for random forest classification."""
 
 from typing import Any, ClassVar
 
@@ -152,7 +152,7 @@ RF_PIPELINE = Pipeline(
 
 
 class RFTrainer(Trainer):
-    """Full-data trainer for rf."""
+    """Fit and predict using the pipeline for random forest classification."""
 
     model_name: ClassVar[ModelType] = "rf"
     model_version: ClassVar[str] = "rf_v1"
@@ -160,6 +160,7 @@ class RFTrainer(Trainer):
 
 
 def rf_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for random forest classification."""
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),

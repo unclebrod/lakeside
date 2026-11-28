@@ -1,4 +1,4 @@
-"""Fit a trainer and write competition predictions."""
+"""Fit a selected trainer and write booking cancellation predictions for submission."""
 
 import polars as pl
 
@@ -10,6 +10,7 @@ from lakeside.types import ModelType
 
 
 def run_predict(*, model: ModelType = "xgb", use_best_params: bool = True) -> None:
+    """Fit the selected trainer and save test-set predictions in the competition submission format."""
     trainer_class = MODEL_TRAINER_MAP.get(model)
 
     if trainer_class is None:

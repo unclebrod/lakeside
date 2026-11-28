@@ -1,4 +1,4 @@
-"""nb.py"""
+"""Configure features, training, and tuning for Gaussian naive Bayes."""
 
 from typing import Any, ClassVar
 
@@ -79,7 +79,7 @@ NB_PIPELINE = Pipeline(
 
 
 class NBTrainer(Trainer):
-    """Full-data trainer for nb."""
+    """Fit and predict using the pipeline for Gaussian naive Bayes."""
 
     model_name: ClassVar[ModelType] = "nb"
     model_version: ClassVar[str] = "nb_v2"
@@ -87,6 +87,7 @@ class NBTrainer(Trainer):
 
 
 def nb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for Gaussian naive Bayes."""
     _ = seed
     return {
         # Static parameters that are not tuned

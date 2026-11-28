@@ -1,4 +1,4 @@
-"""cat.py"""
+"""Configure features, training, and tuning for CatBoost."""
 
 from typing import Any, ClassVar
 
@@ -174,7 +174,7 @@ CAT_PIPELINE = Pipeline(
 
 
 class CatTrainer(Trainer):
-    """Trainer for cat."""
+    """Fit and predict using the pipeline for CatBoost."""
 
     model_name: ClassVar[ModelType] = "cat"
     model_version: ClassVar[str] = "cat_v1"
@@ -200,6 +200,7 @@ class CatTrainer(Trainer):
 
 
 def cat_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for CatBoost."""
     return {
         # Static parameters that are not tuned
         "random_seed": trial.suggest_categorical("random_seed", [seed]),

@@ -1,4 +1,4 @@
-"""lgbm.py"""
+"""Configure features, training, and tuning for LightGBM."""
 
 from typing import Any, ClassVar
 
@@ -155,7 +155,7 @@ LGBM_PIPELINE = Pipeline(
 
 
 class LGBMTrainer(Trainer):
-    """Trainer for lgbm."""
+    """Fit and predict using the pipeline for LightGBM."""
 
     model_name: ClassVar[ModelType] = "lgbm"
     model_version: ClassVar[str] = "lgbm_v4"
@@ -187,6 +187,7 @@ class LGBMTrainer(Trainer):
 
 
 def lgbm_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for LightGBM."""
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),

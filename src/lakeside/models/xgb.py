@@ -1,4 +1,4 @@
-"""xgb.py"""
+"""Configure features, training, and tuning for XGBoost."""
 
 from typing import Any, ClassVar
 
@@ -151,7 +151,7 @@ XGB_PIPELINE = Pipeline(
 
 
 class XGBTrainer(Trainer):
-    """Trainer for xgb."""
+    """Fit and predict using the pipeline for XGBoost."""
 
     model_name: ClassVar[ModelType] = "xgb"
     model_version: ClassVar[str] = "xgb_v2"
@@ -177,6 +177,7 @@ class XGBTrainer(Trainer):
 
 
 def xgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for XGBoost."""
     return {
         # Static parameters that are not tuned
         "n_estimators": 10_000,

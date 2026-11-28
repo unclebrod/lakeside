@@ -1,4 +1,4 @@
-"""lr_trees.py"""
+"""Configure features, training, and tuning for logistic regression with random tree embeddings."""
 
 from typing import Any, ClassVar
 
@@ -171,7 +171,7 @@ LR_TREES_PIPELINE = Pipeline(
 
 
 class LRTreesTrainer(Trainer):
-    """Full-data trainer for lr_trees."""
+    """Fit and predict using the pipeline for logistic regression with random tree embeddings."""
 
     model_name: ClassVar[ModelType] = "lr_trees"
     model_version: ClassVar[str] = "lr_trees_v2"
@@ -179,6 +179,7 @@ class LRTreesTrainer(Trainer):
 
 
 def lr_trees_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for logistic regression with random tree embeddings."""
     return {
         # Random trees embedding parameters
         "embedding__random_state": trial.suggest_categorical("embedding__random_state", [seed]),

@@ -1,4 +1,4 @@
-"""hgb.py"""
+"""Configure features, training, and tuning for histogram gradient boosting."""
 
 from typing import Any, ClassVar
 
@@ -143,7 +143,7 @@ HGB_PIPELINE = Pipeline(
 
 
 class HGBTrainer(Trainer):
-    """Trainer for hgb."""
+    """Fit and predict using the pipeline for histogram gradient boosting."""
 
     model_name: ClassVar[ModelType] = "hgb"
     model_version: ClassVar[str] = "hgb_v1"
@@ -168,6 +168,7 @@ class HGBTrainer(Trainer):
 
 
 def hgb_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for histogram gradient boosting."""
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),

@@ -1,4 +1,4 @@
-"""lda.py"""
+"""Configure features, training, and tuning for linear discriminant analysis."""
 
 from typing import Any, ClassVar
 
@@ -60,7 +60,7 @@ LDA_PIPELINE = Pipeline(
 
 
 class LDATrainer(Trainer):
-    """Full-data trainer for lda."""
+    """Fit and predict using the pipeline for linear discriminant analysis."""
 
     model_name: ClassVar[ModelType] = "lda"
     model_version: ClassVar[str] = "lda_v1"
@@ -68,6 +68,7 @@ class LDATrainer(Trainer):
 
 
 def lda_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for linear discriminant analysis."""
     _ = seed
     shrinkage_choices: list[str | float | None] = [None, "auto"]
     shrinkage_choices.extend(np.linspace(0.0, 1.0, 50).tolist())

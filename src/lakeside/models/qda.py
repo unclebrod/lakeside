@@ -1,4 +1,4 @@
-"""qda.py"""
+"""Configure features, training, and tuning for quadratic discriminant analysis."""
 
 from typing import Any, ClassVar
 
@@ -60,7 +60,7 @@ QDA_PIPELINE = Pipeline(
 
 
 class QDATrainer(Trainer):
-    """Full-data trainer for qda."""
+    """Fit and predict using the pipeline for quadratic discriminant analysis."""
 
     model_name: ClassVar[ModelType] = "qda"
     model_version: ClassVar[str] = "qda_v1"
@@ -68,6 +68,7 @@ class QDATrainer(Trainer):
 
 
 def qda_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for quadratic discriminant analysis."""
     _ = seed
     return {
         # Static parameters that are not tuned

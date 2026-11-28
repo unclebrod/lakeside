@@ -1,4 +1,4 @@
-"""registry.py"""
+"""Map model identifiers to their pipeline templates and trainer classes."""
 
 from sklearn.pipeline import Pipeline
 

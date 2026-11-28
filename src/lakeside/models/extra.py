@@ -1,4 +1,4 @@
-"""extra.py"""
+"""Configure features, training, and tuning for extremely randomized trees."""
 
 from typing import Any, ClassVar
 
@@ -154,7 +154,7 @@ EXTRA_PIPELINE = Pipeline(
 
 
 class ExtraTrainer(Trainer):
-    """Full-data trainer for extra."""
+    """Fit and predict using the pipeline for extremely randomized trees."""
 
     model_name: ClassVar[ModelType] = "extra"
     model_version: ClassVar[str] = "extra_v1"
@@ -162,6 +162,7 @@ class ExtraTrainer(Trainer):
 
 
 def extra_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
+    """Suggest Optuna parameters for extremely randomized trees."""
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),

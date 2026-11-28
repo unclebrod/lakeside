@@ -1,4 +1,4 @@
-"""cli.py"""
+"""Expose prediction and hyperparameter tuning commands for booking classifiers."""
 
 from cyclopts import App
 
@@ -15,6 +15,7 @@ def predict(
     model: ModelType = "xgb",
     use_best_params: bool = True,
 ):
+    """Fit the selected booking classifier and write its submission predictions."""
     run_predict(
         model=model,
         use_best_params=use_best_params,
@@ -31,6 +32,7 @@ def tune(
     load_if_exists: bool = True,
     show_plots: bool = True,
 ):
+    """Run an Optuna study for the selected booking classifier."""
     run_tune(
         model=model,
         seed=seed,

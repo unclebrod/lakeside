@@ -1,4 +1,4 @@
-"""transformers.py"""
+"""Learn grouped price and lead-time medians for relative booking features."""
 
 from typing import Self
 
@@ -7,7 +7,10 @@ from sklearn.base import BaseEstimator, TransformerMixin
 
 
 class RelativePriceTransformer(BaseEstimator, TransformerMixin):
+    """Learn grouped medians and derive relative room-rate and lead-time features."""
+
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> Self:
+        """Learn room-rate and lead-time medians for individual categories and category pairs."""
         self.month_by_channel_ = X.group_by("ArrivalMonth", "Channel").agg(
             MonthChannelMedianRate=pl.col("RoomRateUSD").median(),
             MonthChannelMedianLeadTimeDays=pl.col("LeadTimeDays").median(),
@@ -71,6 +74,7 @@ class RelativePriceTransformer(BaseEstimator, TransformerMixin):
         return self
 
     def transform(self, X: pl.DataFrame) -> pl.DataFrame:
+        """Add deviations from fitted group medians while preserving row order and removing intermediate columns."""
         return (
             X.join(
                 self.deposit_type_by_loyalty_tier_,

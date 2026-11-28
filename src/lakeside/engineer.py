@@ -1,4 +1,4 @@
-"""engineer.py"""
+"""Derive booking features, reservation summaries, and categorical representations."""
 
 import math
 
@@ -6,6 +6,7 @@ import polars as pl
 
 
 def extract_booking_id_parts(frame: pl.DataFrame) -> pl.DataFrame:
+    """Extract the booking prefix, reservation identifier, and room number from BookingId."""
     return (
         frame.with_columns(
             # Booking ID is formatted like `B-<reservation>-<room>`
@@ -22,7 +23,7 @@ def extract_booking_id_parts(frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def feature_engineer(frame: pl.DataFrame) -> pl.DataFrame:
-    """Engineer features that are leakage free."""
+    """Add booking ratios, totals, cyclic month features, history measures, and missing-value indicators."""
     month_angle = (pl.col("ArrivalMonth") - 1) * (2 * math.pi / 12)
     return frame.with_columns(
         LeadTimeDaysLog=pl.col("LeadTimeDays").log1p(),
@@ -58,7 +59,7 @@ def feature_engineer(frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def add_reservation_context(frame: pl.DataFrame) -> pl.DataFrame:
-    """Add reservation contextual features that take into account multiple rooms."""
+    """Add reservation summaries and room-level deviations using rows in the supplied frame."""
     return frame.with_columns(
         ReservationRoomCount=pl.col("BookingReservation").len().over("BookingReservation"),
         ReservationMeanRate=pl.col("RoomRateUSD").mean().over("BookingReservation"),
@@ -75,6 +76,7 @@ def add_reservation_context(frame: pl.DataFrame) -> pl.DataFrame:
 
 
 def cast_categories(frame: pl.DataFrame, category_map: dict[str, list]) -> pl.DataFrame:
+    """Cast selected columns to string-backed enums with explicitly ordered categories."""
     return frame.with_columns(
         pl.col(column).cast(pl.String).cast(pl.Enum([str(value) for value in categories]))
         for column, categories in category_map.items()
@@ -82,10 +84,12 @@ def cast_categories(frame: pl.DataFrame, category_map: dict[str, list]) -> pl.Da
 
 
 def cast_cats_to_string(frame: pl.DataFrame, categorical_columns: list[str]) -> pl.DataFrame:
+    """Cast the specified categorical columns to strings while preserving nulls."""
     return frame.with_columns(pl.col(column).cast(pl.String) for column in categorical_columns)
 
 
 def cast_cats_to_int(frame: pl.DataFrame, category_map: dict[str, list]) -> pl.DataFrame:
+    """Encode selected categories as Int32 codes using the supplied category order."""
     return frame.with_columns(
         pl.col(column).cast(pl.String).cast(pl.Enum([str(value) for value in categories])).to_physical().cast(pl.Int32)
         for column, categories in category_map.items()

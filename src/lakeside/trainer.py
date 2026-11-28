@@ -1,4 +1,4 @@
-"""Shared fitting and prediction wrapper."""
+"""Provide shared parameter loading, fitting, and prediction behavior for model trainers."""
 
 import json
 import logging
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class Trainer:
-    """Own an independent pipeline and optionally apply saved best parameters."""
+    """Manage an independent model pipeline with optional saved parameters and explicit validation data."""
 
     model_name: ClassVar[ModelType]
     model_version: ClassVar[str]
@@ -38,7 +38,7 @@ class Trainer:
                 self.set_params(params)
 
     def load_best_params(self) -> dict[str, Any] | None:
-        """Read the versioned parameter file, falling back to pipeline defaults if absent."""
+        """Read saved parameters for this model version, returning None when the file is absent."""
         path = OUTPUT_DIR / self.model_name / self.model_version / "best_params.json"
         if not path.exists():
             return None
@@ -48,7 +48,7 @@ class Trainer:
         return params
 
     def set_params(self, params: dict[str, Any]) -> Self:
-        """Apply estimator arguments and already-qualified pipeline parameters."""
+        """Apply estimator or nested pipeline parameters and return this trainer."""
         self.pipeline.set_params(
             **{name if "__" in name else f"model__{name}": value for name, value in params.items()}
         )
@@ -62,7 +62,7 @@ class Trainer:
         X_val: pl.DataFrame | None = None,
         y_val: pl.Series | None = None,
     ) -> Self:
-        """Start a fresh fit, optionally using explicit validation data."""
+        """Fit a fresh pipeline with optional paired validation data and reset fitted iteration counts."""
         self.n_estimators_ = None
         self.best_epoch_ = None
         if (X_val is None) != (y_val is None):
@@ -84,7 +84,9 @@ class Trainer:
         self.pipeline.fit(X, y)
 
     def predict(self, X: pl.DataFrame) -> NDArray[Any]:
+        """Return predicted class labels for the supplied feature frame."""
         return np.asarray(self.pipeline.predict(X))
 
     def predict_proba(self, X: pl.DataFrame) -> NDArray[Any]:
+        """Return class probabilities in the fitted estimator's class order."""
         return np.asarray(self.pipeline.predict_proba(X))

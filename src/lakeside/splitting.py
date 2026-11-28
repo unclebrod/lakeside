@@ -1,4 +1,4 @@
-"""Reservation-aware cross-validation splits."""
+"""Generate stratified cross-validation folds that keep reservations together."""
 
 from collections.abc import Generator
 from dataclasses import dataclass
@@ -11,6 +11,8 @@ from lakeside.constants import TARGET_COLUMN
 
 @dataclass(slots=True, kw_only=True)
 class Split[T]:
+    """Hold training, test, and optional validation partitions of a single data type."""
+
     train: T
     test: T
     val: T | None = None
@@ -18,6 +20,8 @@ class Split[T]:
 
 @dataclass(slots=True, kw_only=True)
 class TrainTestValSplit:
+    """Pair feature and target partitions with their cross-validation fold number."""
+
     fold: int
     X: Split[pl.DataFrame]
     y: Split[pl.Series]
@@ -30,6 +34,7 @@ def generate_train_test_val_split(
     include_val: bool = True,
     group_column: str = "BookingReservation",
 ) -> Generator[TrainTestValSplit]:
+    """Yield reservation-grouped stratified folds with optional inner validation partitions."""
     X = frame.drop(TARGET_COLUMN)
     y = frame[TARGET_COLUMN]
 
