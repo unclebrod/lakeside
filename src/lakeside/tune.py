@@ -333,7 +333,7 @@ def nb_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     }
 
 
-def ada_params(trial: optuna.Trial, seed: int) -> dict:
+def ada_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     return {
         # AdaBoostClassifier parameters
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -349,7 +349,7 @@ def ada_params(trial: optuna.Trial, seed: int) -> dict:
     }
 
 
-def cat_params(trial: optuna.Trial, seed: int) -> dict:
+def cat_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_seed": trial.suggest_categorical("random_seed", [seed]),
@@ -376,7 +376,7 @@ def cat_params(trial: optuna.Trial, seed: int) -> dict:
     }
 
 
-def lgbm_params(trial: optuna.Trial, seed: int) -> dict:
+def lgbm_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
     return {
         # Static parameters that are not tuned
         "random_state": trial.suggest_categorical("random_state", [seed]),
@@ -392,17 +392,127 @@ def lgbm_params(trial: optuna.Trial, seed: int) -> dict:
         "zero_as_missing": trial.suggest_categorical("zero_as_missing", [False]),
         "subsample_freq": trial.suggest_categorical("subsample_freq", [1]),
         # Hyperparameters to be tuned by Optuna
-        "learning_rate": trial.suggest_float("learning_rate", 0.001, 10.0, log=True),
-        "num_leaves": trial.suggest_int("num_leaves", 3, 127, log=True),
-        "min_child_samples": trial.suggest_int("min_child_samples", 5, 200, log=True),
+        "learning_rate": trial.suggest_float("learning_rate", 0.001, 0.1, log=True),
+        "num_leaves": trial.suggest_int("num_leaves", 3, 50, log=True),
+        "min_child_samples": trial.suggest_int("min_child_samples", 5, 25, log=True),
         "subsample": trial.suggest_float("subsample", 0.5, 1.0),
         "colsample_bytree": trial.suggest_float("colsample_bytree", 0.5, 1.0),
-        "reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 50.0, log=True),
-        "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 100.0, log=True),
+        "reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 1.0, log=True),
+        "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True),
         "min_split_gain": trial.suggest_float("min_split_gain", 0.0, 1.0),
         "max_bin": trial.suggest_categorical("max_bin", [63, 127, 255]),
-        "cat_smooth": trial.suggest_float("cat_smooth", 1e-8, 50.0, log=True),
-        "cat_l2": trial.suggest_float("cat_l2", 1e-8, 50.0, log=True),
+        "cat_smooth": trial.suggest_float("cat_smooth", 1e-8, 1.0, log=True),
+        "cat_l2": trial.suggest_float("cat_l2", 1e-6, 10.0, log=True),
+    }
+
+
+def lr_spline_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Logistic regression
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.5, 1.0),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "C": trial.suggest_float("C", 1e-3, 100, log=True),
+        # Spline representation
+        "preprocess__spline__basis__n_knots": trial.suggest_int("preprocess__spline__basis__n_knots", 3, 12),
+        "preprocess__spline__basis__degree": trial.suggest_int("preprocess__spline__basis__degree", 2, 6),
+        "preprocess__spline__basis__knots": trial.suggest_categorical("preprocess__spline__basis__knots", ["quantile"]),
+        "preprocess__spline__basis__include_bias": trial.suggest_categorical(
+            "preprocess__spline__basis__include_bias", [False]
+        ),
+        "preprocess__spline__basis__extrapolation": trial.suggest_categorical(
+            "preprocess__spline__basis__extrapolation",
+            ["constant", "linear"],
+        ),
+    }
+
+
+def lr_rbf_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Static kernel configuration
+        "kernel__kernel": trial.suggest_categorical("kernel__kernel", ["rbf"]),
+        "kernel__random_state": trial.suggest_categorical("kernel__random_state", [seed]),
+        "kernel__n_jobs": trial.suggest_categorical("kernel__n_jobs", [-1]),
+        # Tuned kernel parameters
+        "kernel__n_components": trial.suggest_int("kernel__n_components", 500, 1000),
+        "kernel__gamma": trial.suggest_float("kernel__gamma", 1e-4, 0.01, log=True),
+        # Static logistic configuration
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "tol": trial.suggest_categorical("tol", [1e-4]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        # Tuned logistic regularization
+        "C": trial.suggest_float("C", 1.0, 1e4, log=True),
+    }
+
+
+def lr_poly_params(trial: optuna.Trial, seed: int) -> dict:
+    return {
+        # Static logistic parameters
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "tol": trial.suggest_categorical("tol", [1e-4]),
+        # Logistic regularization
+        "C": trial.suggest_float("C", 1e-6, 1e3, log=True),
+        # Polynomial representation
+        "preprocess__numeric__poly__degree": trial.suggest_int("preprocess__numeric__poly__degree", 2, 4),
+        "preprocess__numeric__poly__interaction_only": trial.suggest_categorical(
+            "preprocess__numeric__poly__interaction_only",
+            [True, False],
+        ),
+        "preprocess__numeric__poly__include_bias": trial.suggest_categorical(
+            "preprocess__numeric__poly__include_bias", [False]
+        ),
+    }
+
+
+def lr_power_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    return {
+        # Static parameters that are not tuned
+        "random_state": trial.suggest_categorical("random_state", [seed]),
+        "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
+        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
+        "solver": trial.suggest_categorical("solver", ["saga"]),
+        "class_weight": trial.suggest_categorical("class_weight", [None]),
+        # Hyperparameters to be tuned by Optuna
+        "C": trial.suggest_float("C", 1e-3, 100, log=True),
+        "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
+        # Power transformation parameters
+        "preprocess__numeric__power__method": trial.suggest_categorical(
+            "preprocess__numeric__power__method", ["yeo-johnson"]
+        ),
+        "preprocess__numeric__power__standardize": trial.suggest_categorical(
+            "preprocess__numeric__power__standardize", [True]
+        ),
+    }
+
+
+def knn_power_params(trial: optuna.Trial, seed: int) -> dict[str, Any]:
+    _ = seed
+    return {
+        # Static parameters that are not tuned
+        "metric": trial.suggest_categorical("metric", ["minkowski"]),
+        # Hyperparameters to be tuned by Optuna
+        "n_neighbors": trial.suggest_int("n_neighbors", 1, 1_000, log=True),
+        "weights": trial.suggest_categorical("weights", ["uniform", "distance"]),
+        "algorithm": trial.suggest_categorical("algorithm", ["ball_tree", "kd_tree", "brute"]),
+        "p": trial.suggest_categorical("p", [1, 1.5, 2, 3]),
+        # Power transformation parameters
+        "preprocess__numeric__power__method": trial.suggest_categorical(
+            "preprocess__numeric__power__method", ["yeo-johnson"]
+        ),
+        "preprocess__numeric__power__standardize": trial.suggest_categorical(
+            "preprocess__numeric__power__standardize", [True]
+        ),
     }
 
 
@@ -490,6 +600,36 @@ TUNE_CONFIG_MAP: dict[ModelType, TuneConfig] = {
         params_func=lgbm_params,
         tune_version="lgbm_v3",
         optuna_n_jobs=1,
+    ),
+    "lr_spline": TuneConfig(
+        include_val=False,
+        params_func=lr_spline_params,
+        tune_version="lr_spline_v1",
+        optuna_n_jobs=-1,
+    ),
+    "lr_rbf": TuneConfig(
+        include_val=False,
+        params_func=lr_rbf_params,
+        tune_version="lr_rbf_v3",
+        optuna_n_jobs=1,
+    ),
+    "lr_poly": TuneConfig(
+        include_val=False,
+        params_func=lr_poly_params,
+        tune_version="lr_poly_v2",
+        optuna_n_jobs=1,
+    ),
+    "lr_power": TuneConfig(
+        include_val=False,
+        params_func=lr_power_params,
+        tune_version="lr_power_v1",
+        optuna_n_jobs=-1,
+    ),
+    "knn_power": TuneConfig(
+        include_val=False,
+        params_func=knn_power_params,
+        tune_version="knn_power_v1",
+        optuna_n_jobs=-1,
     ),
 }
 
