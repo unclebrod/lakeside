@@ -26,7 +26,7 @@ class EnsembleLRPolyTrainer(Trainer):
     """Fit and predict using the pipeline for the Ensemble Logistic Regression with polynomial features."""
 
     model_name: ClassVar[ModelType] = "ensemble_lr_poly"
-    model_version: ClassVar[str] = "ensemble_lr_poly_v2"
+    model_version: ClassVar[str] = "ensemble_lr_poly_v3"
     pipeline_template: ClassVar[Pipeline] = ENSEMBLE_LR_POLY_PIPELINE
 
 
@@ -39,10 +39,10 @@ def ensemble_lr_poly_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
         "l1_ratio": trial.suggest_float("l1_ratio", 0.0, 1.0),
         "fit_intercept": trial.suggest_categorical("fit_intercept", [True]),
         "class_weight": trial.suggest_categorical("class_weight", ["balanced", None]),
-        "max_iter": trial.suggest_categorical("max_iter", [5_000]),
-        "tol": trial.suggest_categorical("tol", [1e-4]),
+        "max_iter": trial.suggest_categorical("max_iter", [2_500]),
+        "tol": trial.suggest_categorical("tol", [1e-3]),
         # Logistic regularization
-        "C": trial.suggest_float("C", 1e-6, 1e3, log=True),
+        "C": trial.suggest_float("C", 1e-6, 100, log=True),
         # Polynomial representation
         "poly__degree": trial.suggest_int("poly__degree", 2, 4),
         "poly__interaction_only": trial.suggest_categorical("poly__interaction_only", [True, False]),

@@ -76,7 +76,7 @@ def run_predict(
             trainer = base_trainer_class(use_best_params=False).set_params(base_params[base_model])
             trainer.fit(X_train, y_train)
             ensemble_test_frame = ensemble_test_frame.with_columns(
-                pl.Series(name=base_model, value=trainer.predict_proba(test_frame)[:, 1])
+                pl.Series(name=base_model, values=trainer.predict_proba(test_frame)[:, 1])
             )
 
         predictions = ensemble_trainer.predict(ensemble_test_frame)
