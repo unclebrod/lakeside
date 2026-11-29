@@ -7,6 +7,7 @@ from lakeside.models.cat import CAT_PIPELINE, CatTrainer
 from lakeside.models.ensemble_lr import EnsembleLRTrainer
 from lakeside.models.ensemble_lr_poly import EnsembleLRPolyTrainer
 from lakeside.models.ensemble_mean import EnsembleMeanTrainer
+from lakeside.models.ensemble_xgb import EnsembleXGBTrainer
 from lakeside.models.extra import EXTRA_PIPELINE, ExtraTrainer
 from lakeside.models.hgb import HGB_PIPELINE, HGBTrainer
 from lakeside.models.knn import KNN_PIPELINE, KNNTrainer
@@ -76,4 +77,5 @@ ENSEMBLE_TRAINER_MAP: dict[EnsembleModelType, type[Trainer]] = {
     "ensemble_mean": EnsembleMeanTrainer,
     "ensemble_lr": EnsembleLRTrainer,
     "ensemble_lr_poly": EnsembleLRPolyTrainer,
+    "ensemble_xgb": EnsembleXGBTrainer,
 }

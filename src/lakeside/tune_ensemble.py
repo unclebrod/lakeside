@@ -14,6 +14,7 @@ from lakeside.loading import load_ensemble_frame
 from lakeside.models.ensemble_lr import ensemble_lr_params
 from lakeside.models.ensemble_lr_poly import ensemble_lr_poly_params
 from lakeside.models.ensemble_mean import ensemble_mean_params
+from lakeside.models.ensemble_xgb import ensemble_xgb_params
 from lakeside.models.registry import ENSEMBLE_TRAINER_MAP, MODEL_TRAINER_MAP
 from lakeside.paths import OUTPUT_DIR
 from lakeside.trial import TuneConfig, save_best_oof
@@ -29,12 +30,6 @@ class EnsembleSplit:
 
 
 ENSEMBLE_TUNE_CONFIG_MAP: dict[EnsembleModelType, TuneConfig] = {
-    "ensemble_mean": TuneConfig(
-        # best tuned loss - 0.8128322504430006
-        include_val=False,
-        params_func=ensemble_mean_params,
-        optuna_n_jobs=1,
-    ),
     "ensemble_lr": TuneConfig(
         # best tuned loss - 0.8261222681630243
         include_val=False,
@@ -42,9 +37,21 @@ ENSEMBLE_TUNE_CONFIG_MAP: dict[EnsembleModelType, TuneConfig] = {
         optuna_n_jobs=1,
     ),
     "ensemble_lr_poly": TuneConfig(
-        # best tuned loss - 0.8301234567890123
+        # best tuned loss -
         include_val=False,
         params_func=ensemble_lr_poly_params,
+        optuna_n_jobs=1,
+    ),
+    "ensemble_mean": TuneConfig(
+        # best tuned loss - 0.8128322504430006
+        include_val=False,
+        params_func=ensemble_mean_params,
+        optuna_n_jobs=1,
+    ),
+    "ensemble_xgb": TuneConfig(
+        # best tuned loss -
+        include_val=False,
+        params_func=ensemble_xgb_params,
         optuna_n_jobs=1,
     ),
 }
@@ -76,6 +83,7 @@ def run_tune_ensemble(
         )
         for outer_fold in range(5)
     ]
+    tune_config = ENSEMBLE_TUNE_CONFIG_MAP[model]
     out_of_fold_dict: dict[int, pl.DataFrame] = {}
 
     save_dir = OUTPUT_DIR / model
@@ -109,7 +117,7 @@ def run_tune_ensemble(
             )
         ],
         n_trials=n_trials,
-        n_jobs=1,
+        n_jobs=tune_config.optuna_n_jobs,
     )
 
     best_params = dict(study.best_params)

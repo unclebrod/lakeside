@@ -26,7 +26,7 @@ class EnsembleLRPolyTrainer(Trainer):
     """Fit and predict using the pipeline for the Ensemble Logistic Regression with polynomial features."""
 
     model_name: ClassVar[ModelType] = "ensemble_lr_poly"
-    model_version: ClassVar[str] = "ensemble_lr_poly_v1"
+    model_version: ClassVar[str] = "ensemble_lr_poly_v2"
     pipeline_template: ClassVar[Pipeline] = ENSEMBLE_LR_POLY_PIPELINE
 
 
