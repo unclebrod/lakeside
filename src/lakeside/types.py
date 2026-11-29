@@ -26,11 +26,13 @@ type ModelType = Literal[
     "ensemble_lr",  # logistic regression ensemble
     "ensemble_lr_poly",  # logistic regression ensemble with polynomial features
     "ensemble_mean",  # mean classifier
+    "ensemble_voting",  # majority voting ensemble
     "ensemble_xgb",  # extreme gradient boosting ensemble
 ]
 type EnsembleModelType = Literal[
     "ensemble_lr",  # logistic regression ensemble
     "ensemble_lr_poly",  # logistic regression ensemble with polynomial features
     "ensemble_mean",  # mean classifier
+    "ensemble_voting",  # majority voting ensemble
     "ensemble_xgb",  # extreme gradient boosting ensemble
 ]

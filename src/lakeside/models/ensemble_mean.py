@@ -6,10 +6,9 @@ import numpy as np
 import polars as pl
 from optuna.trial import BaseTrial
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 
-from lakeside.models.ensemble import ENSEMBLE_COLUMNS
+from lakeside.models.ensemble import ENSEMBLE_COLUMN_SELECTOR
 from lakeside.trainer import Trainer
 from lakeside.types import ModelType
 
@@ -32,12 +31,6 @@ class MeanClassifier(ClassifierMixin, BaseEstimator):
     def predict(self, X: pl.DataFrame) -> np.ndarray:
         return (self.predict_proba(X)[:, 1] > 0.5).astype(int)
 
-
-ENSEMBLE_COLUMN_SELECTOR = ColumnTransformer(
-    transformers=[("features", "passthrough", ENSEMBLE_COLUMNS)],
-    remainder="drop",
-    verbose_feature_names_out=False,
-).set_output(transform="polars")
 
 ENSEMBLE_MEAN_PIPELINE = Pipeline(
     [

@@ -14,6 +14,7 @@ from lakeside.loading import load_ensemble_frame
 from lakeside.models.ensemble_lr import ensemble_lr_params
 from lakeside.models.ensemble_lr_poly import ensemble_lr_poly_params
 from lakeside.models.ensemble_mean import ensemble_mean_params
+from lakeside.models.ensemble_voting import ensemble_voting_params
 from lakeside.models.ensemble_xgb import ensemble_xgb_params
 from lakeside.models.registry import ENSEMBLE_TRAINER_MAP, MODEL_TRAINER_MAP
 from lakeside.paths import OUTPUT_DIR
@@ -37,7 +38,7 @@ ENSEMBLE_TUNE_CONFIG_MAP: dict[EnsembleModelType, TuneConfig] = {
         optuna_n_jobs=1,
     ),
     "ensemble_lr_poly": TuneConfig(
-        # best tuned loss -
+        # best tuned loss - 0.8256792675723568
         include_val=False,
         params_func=ensemble_lr_poly_params,
         optuna_n_jobs=1,
@@ -49,9 +50,15 @@ ENSEMBLE_TUNE_CONFIG_MAP: dict[EnsembleModelType, TuneConfig] = {
         optuna_n_jobs=1,
     ),
     "ensemble_xgb": TuneConfig(
-        # best tuned loss -
+        # best tuned loss - 0.8265652687536916
         include_val=False,
         params_func=ensemble_xgb_params,
+        optuna_n_jobs=1,
+    ),
+    "ensemble_voting": TuneConfig(
+        # best tuned loss - 0.8174837566450088
+        include_val=False,
+        params_func=ensemble_voting_params,
         optuna_n_jobs=1,
     ),
 }
