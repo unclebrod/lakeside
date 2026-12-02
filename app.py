@@ -683,8 +683,10 @@ def _(mo):
     ## Index
 
     - [About the Data](#1-about-the-data)
-    - [Modeling Approaches](#2-modeling-approaches)
-
+    - [Exploratory Data Analysis](#2-exploratory-data-analysis)
+    - [Modeling Approaches](#3-modeling-approaches)
+        - [Component Models](#component-models)
+        - [Ensemble Models](#ensemble-models)
     ---
     """)
 
@@ -726,6 +728,15 @@ def _(mo, test_frame, train_frame):
     The training dataset contains {len(train_frame)} rows. The test dataset contains {len(test_frame)} rows. I do
     all of my exploratory analysis on the training set alone. Competitors often analyze the test set in these
     competitions, but I wanted to treat it as unseen data.
+    """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    # 2. Exploratory Data Analysis
+    ---
+    Visuals to explore data missingness, distributions of features, and relationships between the features and the target variable.
     """)
 
 
@@ -855,13 +866,15 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # 2. Modeling Approaches
+    # 3. Modeling Approaches
     """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Component Models
+
     As noted, my goal was to try different ensembles. In total, I explored 19 component models. The input features
     depended on the model type. For example, tree-based models used the full engineered feature space, while
     quadratic discriminant analysis used a smaller feature set to better suit its assumptions. Here's an overview of
@@ -931,6 +944,8 @@ def _(load_best_params, mo, model_choice):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Ensemble Models
+
     I ultimately tried five different ensemble approaches. Each of these ensembles used predictions from all 19 of
     the component models.
 
