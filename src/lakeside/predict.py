@@ -1,15 +1,123 @@
 """Fit a selected trainer and write booking cancellation predictions for submission."""
 
 import json
+from pathlib import Path
 from typing import cast
 
+import matplotlib.pyplot as plt
 import polars as pl
+import shap
 
 from lakeside.constants import ID_COLUMN, TARGET_COLUMN
 from lakeside.loading import load_oof_predictions, load_test, load_train
 from lakeside.models.registry import ENSEMBLE_TRAINER_MAP, MODEL_TRAINER_MAP
 from lakeside.paths import OUTPUT_DIR
+from lakeside.trainer import Trainer
 from lakeside.types import EnsembleModelType, ModelType
+
+
+def save_ensemble_lr_inference(
+    trainer: Trainer,
+    frame: pl.DataFrame,
+    save_dir: Path,
+) -> None:
+    """Run inference for a logistic regression ensemble model."""
+    pipeline = trainer.pipeline
+    preprocessor = pipeline[:-1]
+    model = pipeline.named_steps["model"]
+    feature_names = list(preprocessor.get_feature_names_out())
+
+    # Logistic regression coefficients
+    coef_frame = pl.DataFrame(
+        {
+            "Feature": feature_names + ["Intercept"],
+            "Coefficient": list(model.coef_[0]) + [model.intercept_[0]],
+        }
+    )
+    coef_frame.write_csv(save_dir / "coefficients.csv")
+
+    # SHAP values for feature importance
+    X_train_array = preprocessor.transform(frame)
+    masker = shap.maskers.Independent(
+        X_train_array,
+        max_samples=X_train_array.shape[0],
+    )
+    explainer = shap.LinearExplainer(
+        model,
+        masker,
+        feature_names=feature_names,
+    )
+    values = explainer(X_train_array)
+    save_shap_plots(
+        save_dir=save_dir,
+        values=values,
+    )
+
+
+def save_ensemble_xgb_inference(
+    trainer: Trainer,
+    frame: pl.DataFrame,
+    save_dir: Path,
+) -> None:
+    """Run inference for an XGBoost ensemble model."""
+    pipeline = trainer.pipeline
+    preprocessor = pipeline[:-1]
+    model = pipeline.named_steps["model"]
+    booster = model.get_booster()
+    feature_names = list(preprocessor.get_feature_names_out())
+
+    # XGBoost feature importances
+    frames: list[pl.DataFrame] = []
+    for importance_type in ("weight", "gain", "cover"):
+        scores = booster.get_score(importance_type=importance_type)
+
+        frames.append(
+            pl.DataFrame(
+                {
+                    "Feature": feature_names,
+                    "ImportanceType": [importance_type] * len(feature_names),
+                    "Importance": [float(scores.get(name, 0.0)) for name in feature_names],
+                }
+            )
+        )
+
+    importance_frame = pl.concat(frames)
+    importance_frame.write_csv(save_dir / "feature_importances.csv")
+
+    # SHAP values for feature importance
+    X_train_array = preprocessor.transform(frame).to_numpy()
+    masker = shap.maskers.Independent(
+        X_train_array,
+        max_samples=min(500, X_train_array.shape[0]),
+    )
+    explainer = shap.TreeExplainer(
+        model,
+        masker,
+        feature_names=feature_names,
+    )
+    values = explainer(X_train_array)
+    save_shap_plots(
+        save_dir=save_dir,
+        values=values,
+    )
+
+
+def save_shap_plots(
+    save_dir: Path,
+    values: shap.Explanation,
+    max_display: int = 20,
+) -> None:
+    """Save shap plots."""
+    shap.plots.beeswarm(values, max_display=max_display, show=False)
+    fig = plt.gcf()
+    fig.savefig(save_dir / "beeswarm.png", dpi=200, bbox_inches="tight", transparent=False)
+    plt.close(fig)
+
+    # Save SHAP bar plot
+    shap.plots.bar(values, max_display=max_display, show=False)
+    fig = plt.gcf()
+    fig.savefig(save_dir / "bar.png", dpi=200, bbox_inches="tight", transparent=False)
+    plt.close(fig)
 
 
 def run_predict(
@@ -17,12 +125,17 @@ def run_predict(
     model: ModelType = "xgb",
     use_best_params: bool = True,
     run_name: str = "oof_v1",
+    save_inference: bool = True,
 ) -> None:
     """Fit a base or OOF-trained ensemble classifier and save competition submission predictions."""
     train_frame = load_train()
     test_frame = load_test()
+
     X_train = train_frame.drop(TARGET_COLUMN)
     y_train = train_frame[TARGET_COLUMN]
+
+    save_dir = OUTPUT_DIR / model
+    save_dir.mkdir(parents=True, exist_ok=True)
 
     if model in ENSEMBLE_TRAINER_MAP:
         ensemble_trainer_class = ENSEMBLE_TRAINER_MAP[cast(EnsembleModelType, model)]
@@ -81,6 +194,20 @@ def run_predict(
 
         predictions = ensemble_trainer.predict(ensemble_test_frame)
 
+        if save_inference:
+            if model == "ensemble_lr":
+                save_ensemble_lr_inference(
+                    trainer=ensemble_trainer,
+                    frame=ensemble_train_frame,
+                    save_dir=save_dir,
+                )
+            if model == "ensemble_xgb":
+                save_ensemble_xgb_inference(
+                    trainer=ensemble_trainer,
+                    frame=ensemble_train_frame,
+                    save_dir=save_dir,
+                )
+
     else:
         trainer_class = MODEL_TRAINER_MAP.get(model)
 
@@ -91,7 +218,5 @@ def run_predict(
         trainer.fit(X_train, y_train)
         predictions = trainer.predict(test_frame)
 
-    save_dir = OUTPUT_DIR / model
-    save_dir.mkdir(parents=True, exist_ok=True)
     submission = test_frame.select(ID_COLUMN).with_columns(pl.Series(name=TARGET_COLUMN, values=predictions))
     submission.write_csv(save_dir / "submission.csv")

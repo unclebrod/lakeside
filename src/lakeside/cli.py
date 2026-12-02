@@ -19,12 +19,14 @@ def predict(
     model: ModelType = "xgb",
     use_best_params: bool = True,
     run_name: str = "oof_v1",
+    save_inference: bool = True,
 ):
     """Fit the selected booking classifier and write its submission predictions."""
     run_predict(
         model=model,
         use_best_params=use_best_params,
         run_name=run_name,
+        save_inference=save_inference,
     )
 
 

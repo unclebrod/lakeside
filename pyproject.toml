@@ -16,6 +16,7 @@ dependencies = [
     "pyarrow>=25.0.1",
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
+    "shap>=0.54.1",
     "vegafusion>=2.0.3",
     "xgboost>=3.4.1",
 ]
