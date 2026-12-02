@@ -430,6 +430,194 @@ def _(alt, pl):
 
 
 @app.cell
+def _(Any, MODEL_TRAINER_MAP):
+    def load_best_params(model: str) -> dict[str, Any]:
+        trainer = MODEL_TRAINER_MAP[model]
+        return trainer().load_best_params()
+
+    return (load_best_params,)
+
+
+@app.cell
+def _(Any, ENSEMBLE_TRAINER_MAP):
+    def load_best_ensemble_params(model: str) -> dict[str, Any]:
+        trainer = ENSEMBLE_TRAINER_MAP[model]
+        return trainer().load_best_params()
+
+    return (load_best_ensemble_params,)
+
+
+@app.cell
+def _(OUTPUT_DIR, pl):
+    def load_ensemble_lr_coefs() -> pl.DataFrame:
+        return pl.read_csv(OUTPUT_DIR / "ensemble_lr/coefficients.csv")
+
+    return (load_ensemble_lr_coefs,)
+
+
+@app.cell
+def _(alt, pl):
+    def plot_ensemble_coefficients(frame: pl.DataFrame) -> alt.LayerChart:
+        """Plot ensemble coefficients from highest to lowest."""
+        feature_order = frame.sort("Coefficient", descending=True).get_column("Feature").to_list()
+        base = alt.Chart(frame).encode(
+            x=alt.X(
+                "Coefficient:Q",
+                title="Coefficient",
+                axis=alt.Axis(format=".2f", tickCount=5),
+            ),
+            y=alt.Y(
+                "Feature:N",
+                title=None,
+                sort=feature_order,
+                axis=alt.Axis(labelLimit=250),
+            ),
+            tooltip=[
+                alt.Tooltip("Feature:N"),
+                alt.Tooltip("Coefficient:Q", format=".4f"),
+            ],
+        )
+
+        bars = base.mark_bar()
+        zero = alt.Chart().mark_rule(strokeDash=[3, 3]).encode(x=alt.datum(0))
+
+        positive_labels = (
+            base.transform_filter(alt.datum.Coefficient >= 0)
+            .mark_text(align="left", dx=5)
+            .encode(text=alt.Text("Coefficient:Q", format=".3f"))
+        )
+        negative_labels = (
+            base.transform_filter(alt.datum.Coefficient < 0)
+            .mark_text(align="right", dx=-5)
+            .encode(text=alt.Text("Coefficient:Q", format=".3f"))
+        )
+
+        return (
+            (bars + zero + positive_labels + negative_labels)
+            .properties(
+                width="container",
+                height=alt.Step(28),
+                padding={"left": 45, "right": 45, "top": 10, "bottom": 5},
+                title=alt.Title(
+                    "Logistic regression ensemble coefficients",
+                    subtitle="Positive coefficients favor cancellation; negative coefficients favor staying",
+                    anchor="start",
+                    fontSize=18,
+                    offset=15,
+                ),
+            )
+            .configure_view(stroke=None)
+            .configure_axis(
+                domain=False,
+                tickSize=0,
+                labelFontSize=12,
+                titleFontSize=12,
+            )
+            .configure_axisX(titlePadding=12)
+            .configure_axisY(grid=False, labelPadding=8)
+        )
+
+    return (plot_ensemble_coefficients,)
+
+
+@app.cell
+def _(OUTPUT_DIR, mo):
+    def plot_shap_values(model: str, plot_type: str) -> None:
+        return mo.image(src=OUTPUT_DIR / model / f"{plot_type}.png")
+
+    return (plot_shap_values,)
+
+
+@app.cell
+def _(OUTPUT_DIR, pl):
+    def load_ensemble_xgb_importances() -> pl.DataFrame:
+        return pl.read_csv(OUTPUT_DIR / "ensemble_xgb/feature_importances.csv")
+
+    return (load_ensemble_xgb_importances,)
+
+
+@app.cell
+def _(alt, pl):
+    def plot_ensemble_importances(
+        frame: pl.DataFrame,
+        importance_type: str,
+    ) -> alt.LayerChart:
+        """Plot the selected XGBoost importance measure from highest to lowest."""
+        descriptions = {
+            "gain": "Average improvement from splits using each feature",
+            "weight": "Number of splits using each feature",
+            "cover": "Average coverage of splits using each feature",
+        }
+
+        if importance_type not in descriptions:
+            raise ValueError("importance_type must be 'gain', 'weight', or 'cover'.")
+
+        source = frame.filter(pl.col("ImportanceType") == importance_type).sort("Importance", descending=True)
+
+        feature_order = source["Feature"].to_list()
+        number_format = ",.0f" if importance_type == "weight" else ",.3f"
+
+        base = alt.Chart(source).encode(
+            x=alt.X(
+                "Importance:Q",
+                title=importance_type.capitalize(),
+                axis=alt.Axis(format="~s", tickCount=5),
+            ),
+            y=alt.Y(
+                "Feature:N",
+                title=None,
+                sort=feature_order,
+                axis=alt.Axis(labelLimit=250),
+            ),
+            tooltip=[
+                alt.Tooltip("Feature:N"),
+                alt.Tooltip(
+                    "Importance:Q",
+                    title=importance_type.capitalize(),
+                    format=number_format,
+                ),
+            ],
+        )
+
+        bars = base.mark_bar(
+            cornerRadiusTopRight=3,
+            cornerRadiusBottomRight=3,
+        )
+
+        labels = base.mark_text(
+            align="left",
+            dx=5,
+        ).encode(text=alt.Text("Importance:Q", format=number_format))
+
+        return (
+            (bars + labels)
+            .properties(
+                width="container",
+                height=alt.Step(28),
+                padding={"left": 5, "right": 70, "top": 10, "bottom": 5},
+                title=alt.Title(
+                    f"XGBoost ensemble feature importance: {importance_type}",
+                    subtitle=descriptions[importance_type],
+                    anchor="start",
+                    fontSize=18,
+                    offset=15,
+                ),
+            )
+            .configure_view(stroke=None)
+            .configure_axis(
+                domain=False,
+                tickSize=0,
+                labelFontSize=12,
+                titleFontSize=12,
+            )
+            .configure_axisX(titlePadding=12)
+            .configure_axisY(grid=False, labelPadding=8)
+        )
+
+    return (plot_ensemble_importances,)
+
+
+@app.cell
 def _(load_test, load_train):
     train_frame = load_train()
     test_frame = load_test()
@@ -448,11 +636,14 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    This site provides an overview of my submission to the [Lakeside Booking Cancellations Kaggle challenge](https://www.kaggle.com/competitions/lakeside-booking-cancellations/overview). Entrants are given synthetic, tabular data with the goal of predicting which booking will be canceled. Each row in the dataset represents a reservation. The competition is scored on accuracy. This brief notebook contains:
+    This site provides an overview of my submission to the [Lakeside Booking Cancellations Kaggle
+    challenge](https://www.kaggle.com/competitions/lakeside-booking-cancellations/overview). Entrants are given
+    synthetic tabular data with the goal of predicting which bookings will be canceled. Each row in the dataset
+    represents one room within a reservation. The competition is scored on accuracy. This brief notebook contains:
     - 🔎 An overview of my approach to the competition
     - 📊 Visuals for exploratory data analysis and model inspection
 
-    This notebook/site were created using [Marimo](https://marimo.io/).
+    This notebook and site were created using [marimo](https://marimo.io/).
     """)
 
 
@@ -462,7 +653,7 @@ def _(mo):
     ## Index
 
     - [About the Data](#1-about-the-data)
-    - [Modeling Approaches](#2-references)
+    - [Modeling Approaches](#2-modeling-approaches)
 
     ---
     """)
@@ -471,7 +662,7 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    #1. About the Data
+    # 1. About the Data
     ---
     """)
 
@@ -479,7 +670,7 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The data comes with 16 columns:
+    The training data contains 16 columns:
 
     | Column | Meaning |
     | :------ | :------- |
@@ -502,7 +693,9 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo, test_frame, train_frame):
     mo.md(rf"""
-    The training dataset contains {len(train_frame)} rows. The test dataset contains {len(test_frame)}. I do all of my analysis work on the training set alone. Often in these competitions, competitors do a lot of work analyzing the test set, but I wanted to truly treat it like it was unseen data.
+    The training dataset contains {len(train_frame)} rows. The test dataset contains {len(test_frame)} rows. I do
+    all of my exploratory analysis on the training set alone. Competitors often analyze the test set in these
+    competitions, but I wanted to treat it as unseen data.
     """)
 
 
@@ -602,17 +795,18 @@ def _(mo, num_distribution_choice, plot_numeric_distribution, train_frame):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    I engineer a number of new features. Without enumerating all of them, they include (but are not limited to):
-    - Arrival season + sin/cosines on the arrival month
-    - Per person (when multiple people share a room) metrics
-    - Total metrics for all people in the room (`column` * `PartySize`)
-    - Null indicators
-    - Prior stay/cancellation indicators
-    - Aggregated values over a room (rooms which share a booking reservation)
-    - Values minus global mean of value
-    - Lead time / Room rate over expectation for different groupings
+    I engineer a number of new features, including:
 
-    The code for these is spelled out in `engineer.py`
+    - Arrival season and sine/cosine encodings of the arrival month
+    - Per-person metrics for bookings where multiple guests share a room
+    - Total room costs and guest-night counts
+    - Missing-value indicators
+    - Indicators of prior stays and cancellations
+    - Summaries across rooms in the same reservation
+    - Room-rate and lead-time differences from reservation means
+    - Room-rate and lead-time differences from medians within category groupings
+
+    These transformations are defined in `engineer.py` and `transformers.py`.
     """)
 
 
@@ -626,7 +820,10 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    As noted, the goal for this was to try different ensembles. In total, I explored 19 different component models. The features that went into the models depended on the type of model. For example, tree-based models saw the entirety of the engineered feature space. Quadratic discriminant analysis saw the shortest feature space given the assumptions of the model. Here's an overview of the models:
+    As noted, my goal was to try different ensembles. In total, I explored 19 component models. The input features
+    depended on the model type. For example, tree-based models used the full engineered feature space, while
+    quadratic discriminant analysis used a smaller feature set to better suit its assumptions. Here's an overview of
+    the models:
 
     | Model Name | Description | Best Tuning Accuracy |
     | :--------- | :---------- | :------------------- |
@@ -650,9 +847,14 @@ def _(mo):
     | rf | RandomForestClassifier | 0.818517 |
     | xgb | XGBClassifier | 0.825827 |
 
-    Tuning for the models was performed using `Optuna`. Most models were given at least 50 trials, some many more, to explore very broad hyperparameter spaces. Tuning was done by using a StratifiedGroupKFold over the booking reservation, as many of the derived features depend on being able to perform window functions over this level. Five splits were used on the training data, and for models that can make use of a validation set (such as XGBoost and MLP), the training set was then split roughly 12.5% for validation and 87.5% for training. Accuracy was the trial metric.
+    I tuned the models using Optuna. Most models were given at least 50 trials, and some many more, to explore broad
+    hyperparameter spaces. I used `StratifiedGroupKFold` with five folds, grouping by reservation so that rooms
+    booked together stayed in the same fold. For models using early-stopping validation, such as XGBoost and MLP,
+    each outer training partition was split again: approximately 87.5% for fitting and 12.5% for validation, with
+    reservations kept together. Trials were scored on held-out classification accuracy.
 
-    The goal here was to just get in the ball park for good models since ultimately the outputs would be ensembled. Even weak learners can contribute to strong predictions.
+    The goal here was to get reasonably good component models, since their predictions would ultimately be combined
+    in an ensemble. Even models with lower individual accuracy can contribute useful information.
     """)
 
 
@@ -660,15 +862,6 @@ def _(mo):
 def _(MODEL_TRAINER_MAP):
     models = list(MODEL_TRAINER_MAP)
     return (models,)
-
-
-@app.cell
-def _(Any, MODEL_TRAINER_MAP):
-    def load_best_params(model: str) -> dict[str, Any]:
-        trainer = MODEL_TRAINER_MAP[model]
-        return trainer().load_best_params()
-
-    return (load_best_params,)
 
 
 @app.cell
@@ -696,7 +889,8 @@ def _(load_best_params, mo, model_choice):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    I ultimately tried five different ensemble approaches. Each of these ensembles used predictions from all 19 of the component models.
+    I ultimately tried five different ensemble approaches. Each of these ensembles used predictions from all 19 of
+    the component models.
 
     | Model Name | Description | Best Tuning Accuracy |
     | :--------- | :---------- | :------------------- |
@@ -706,23 +900,22 @@ def _(mo):
     | ensemble_voting | Majority vote  | 0.817484 |
     | ensemble_xgb | XGBClassifier | 0.826713 |
 
-    For tuning, we split the training data into five folds. For each fold, we set it aside for evaluating the ensemble. Using the other four folds, each component model:
-    - Trained on three folds (using the best hyperparameters found from tuning) and predicted the fourth, repeating until all rows in those four folds had an out-of-fold prediction
-    - Then, trained on all four folds and predicted the held-out evaluation fold
+    To prepare the ensemble inputs, I split the training data into five reservation-grouped folds. Each fold was
+    held out in turn for ensemble evaluation. Using only the other four folds, each component model:
 
-    This was repeated for all five held-out folds, saving the probabilities. This provided a clean set up to then train and compare ensembles without refitting the component models, while keeping each evaluation fold out of the fitting process that produced its ensemble's training input.
+    - Trained on three folds and predicted the fourth, repeating until every row in those four folds
+      had an out-of-fold prediction.
+    - Then trained on all four folds and predicted the held-out evaluation fold.
 
-    While tuning is generally going to be rosier than true unseen predictions, what's cool here is that even simply averaging all probabilities for all models provided really strong results.
+    Each fit used the component model's previously tuned hyperparameters and a fixed training budget.
+
+    I repeated this process for all five held-out folds and saved the probabilities. This setup let me train and
+    compare ensembles without refitting the component models, while keeping each evaluation fold out of the fitting
+    process that produced the corresponding ensemble's training inputs.
+
+    Tuning scores can be optimistic relative to performance on unseen data. Still, I found it encouraging that
+    simply averaging the probabilities from all component models produced strong results.
     """)
-
-
-@app.cell
-def _(Any, ENSEMBLE_TRAINER_MAP):
-    def load_best_ensemble_params(model: str) -> dict[str, Any]:
-        trainer = ENSEMBLE_TRAINER_MAP[model]
-        return trainer().load_best_params()
-
-    return (load_best_ensemble_params,)
 
 
 @app.cell
@@ -761,22 +954,21 @@ def _(ensemble_model_choice, load_best_ensemble_params, mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Below are further inspections of the two submission models, a logistic regression and an XGBoost.
+    Below is a closer look at my two primary submission models: the logistic regression and XGBoost ensembles.
 
-    For logistic regression, there's a plot of the coefficients. From the tuned hyperparameters, `C` is close to 1 which corresponds to strong L1 regularization (Lasso) which often shrinks coefficients to 0. We can see from the visual that the model ultimately only cares about half of the input models, with the component XGBoost model serving as the strongest anchor.
+    For logistic regression, the coefficient plot shows how the component predictions contribute to the ensemble.
+    The tuned model uses elastic-net regularization with a strong L1 component, which can shrink coefficients to
+    zero. `C` controls the overall regularization strength, with smaller values giving stronger regularization,
+    while `l1_ratio` controls the balance between L1 and L2 penalties. The plot shows that the ensemble relies on a
+    subset of the component models, with XGBoost serving as the strongest anchor.
 
-    For the XGBoost, there's plot of the various feature importance types - gain, weight, and cover. Generally, the tree-based models show up highest across these measures, but the model is ultimately able to use all of the component models in its decision making.
+    For XGBoost, there's a plot of three feature importance measures: gain, weight, and cover. Tree-based component
+    models generally rank highest across these measures, but the ensemble uses predictions from all component models
+    in its decision-making.
 
-    For both model types, there are SHAP plots which provide an alternative view of features. They attempt to explain more directly how each input feature contributes to shifting a model's prediction away from a baseline prediction.
+    For both ensembles, SHAP plots provide another view of the component predictions. They show how each input
+    contributes to shifting the model's output away from a baseline value.
     """)
-
-
-@app.cell
-def _(OUTPUT_DIR, pl):
-    def load_ensemble_lr_coefs() -> pl.DataFrame:
-        return pl.read_csv(OUTPUT_DIR / "ensemble_lr/coefficients.csv")
-
-    return (load_ensemble_lr_coefs,)
 
 
 @app.cell
@@ -786,81 +978,8 @@ def _(load_ensemble_lr_coefs):
 
 
 @app.cell
-def _(alt, pl):
-    def plot_ensemble_coefficients(frame: pl.DataFrame) -> alt.LayerChart:
-        """Plot ensemble coefficients from highest to lowest."""
-        feature_order = frame.sort("Coefficient", descending=True).get_column("Feature").to_list()
-        base = alt.Chart(frame).encode(
-            x=alt.X(
-                "Coefficient:Q",
-                title="Coefficient",
-                axis=alt.Axis(format=".2f", tickCount=5),
-            ),
-            y=alt.Y(
-                "Feature:N",
-                title=None,
-                sort=feature_order,
-                axis=alt.Axis(labelLimit=250),
-            ),
-            tooltip=[
-                alt.Tooltip("Feature:N"),
-                alt.Tooltip("Coefficient:Q", format=".4f"),
-            ],
-        )
-
-        bars = base.mark_bar()
-        zero = alt.Chart().mark_rule(strokeDash=[3, 3]).encode(x=alt.datum(0))
-
-        positive_labels = (
-            base.transform_filter(alt.datum.Coefficient >= 0)
-            .mark_text(align="left", dx=5)
-            .encode(text=alt.Text("Coefficient:Q", format=".3f"))
-        )
-        negative_labels = (
-            base.transform_filter(alt.datum.Coefficient < 0)
-            .mark_text(align="right", dx=-5)
-            .encode(text=alt.Text("Coefficient:Q", format=".3f"))
-        )
-
-        return (
-            (bars + zero + positive_labels + negative_labels)
-            .properties(
-                width="container",
-                height=alt.Step(28),
-                padding={"left": 45, "right": 45, "top": 10, "bottom": 5},
-                title=alt.Title(
-                    "Logistic regression ensemble coefficients",
-                    subtitle="Positive coefficients favor cancellation; negative coefficients favor staying",
-                    anchor="start",
-                    fontSize=18,
-                    offset=15,
-                ),
-            )
-            .configure_view(stroke=None)
-            .configure_axis(
-                domain=False,
-                tickSize=0,
-                labelFontSize=12,
-                titleFontSize=12,
-            )
-            .configure_axisX(titlePadding=12)
-            .configure_axisY(grid=False, labelPadding=8)
-        )
-
-    return (plot_ensemble_coefficients,)
-
-
-@app.cell
 def _(coef_frame, plot_ensemble_coefficients):
     plot_ensemble_coefficients(coef_frame)
-
-
-@app.cell
-def _(OUTPUT_DIR, mo):
-    def plot_shap_values(model: str, plot_type: str) -> None:
-        return mo.image(src=OUTPUT_DIR / model / f"{plot_type}.png")
-
-    return (plot_shap_values,)
 
 
 @app.cell
@@ -874,14 +993,6 @@ def _(plot_shap_values):
 
 
 @app.cell
-def _(OUTPUT_DIR, pl):
-    def load_ensemble_xgb_importances() -> pl.DataFrame:
-        return pl.read_csv(OUTPUT_DIR / "ensemble_xgb/feature_importances.csv")
-
-    return (load_ensemble_xgb_importances,)
-
-
-@app.cell
 def _(load_ensemble_xgb_importances):
     importance_frame = load_ensemble_xgb_importances()
     return (importance_frame,)
@@ -891,87 +1002,6 @@ def _(load_ensemble_xgb_importances):
 def _(mo):
     importance_type_choice = mo.ui.radio(options=["gain", "weight", "cover"], value="gain", label="Importance Type:")
     return (importance_type_choice,)
-
-
-@app.cell
-def _(alt, pl):
-    def plot_ensemble_importances(
-        frame: pl.DataFrame,
-        importance_type: str,
-    ) -> alt.LayerChart:
-        """Plot the selected XGBoost importance measure from highest to lowest."""
-        descriptions = {
-            "gain": "Average improvement from splits using each feature",
-            "weight": "Number of splits using each feature",
-            "cover": "Average coverage of splits using each feature",
-        }
-
-        if importance_type not in descriptions:
-            raise ValueError("importance_type must be 'gain', 'weight', or 'cover'.")
-
-        source = frame.filter(pl.col("ImportanceType") == importance_type).sort("Importance", descending=True)
-
-        feature_order = source["Feature"].to_list()
-        number_format = ",.0f" if importance_type == "weight" else ",.3f"
-
-        base = alt.Chart(source).encode(
-            x=alt.X(
-                "Importance:Q",
-                title=importance_type.capitalize(),
-                axis=alt.Axis(format="~s", tickCount=5),
-            ),
-            y=alt.Y(
-                "Feature:N",
-                title=None,
-                sort=feature_order,
-                axis=alt.Axis(labelLimit=250),
-            ),
-            tooltip=[
-                alt.Tooltip("Feature:N"),
-                alt.Tooltip(
-                    "Importance:Q",
-                    title=importance_type.capitalize(),
-                    format=number_format,
-                ),
-            ],
-        )
-
-        bars = base.mark_bar(
-            cornerRadiusTopRight=3,
-            cornerRadiusBottomRight=3,
-        )
-
-        labels = base.mark_text(
-            align="left",
-            dx=5,
-        ).encode(text=alt.Text("Importance:Q", format=number_format))
-
-        return (
-            (bars + labels)
-            .properties(
-                width="container",
-                height=alt.Step(28),
-                padding={"left": 5, "right": 70, "top": 10, "bottom": 5},
-                title=alt.Title(
-                    f"XGBoost ensemble feature importance: {importance_type}",
-                    subtitle=descriptions[importance_type],
-                    anchor="start",
-                    fontSize=18,
-                    offset=15,
-                ),
-            )
-            .configure_view(stroke=None)
-            .configure_axis(
-                domain=False,
-                tickSize=0,
-                labelFontSize=12,
-                titleFontSize=12,
-            )
-            .configure_axisX(titlePadding=12)
-            .configure_axisY(grid=False, labelPadding=8)
-        )
-
-    return (plot_ensemble_importances,)
 
 
 @app.cell
