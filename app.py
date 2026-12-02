@@ -26,8 +26,7 @@ def _():
 
 @app.cell
 def _(alt):
-    alt.data_transformers.disable_max_rows()
-    alt.renderers.set_embed_options(theme="fivethirtyeight")  # fmt: skip
+    _ = alt.data_transformers.disable_max_rows()
 
 
 @app.cell
@@ -61,6 +60,7 @@ def _(alt, pl):
         bars = base.mark_bar()
 
         labels = base.mark_text(
+            color="#767676",
             align="left",
             dx=5,
         ).encode(text=alt.Text("PercentNull:Q", format=".1%"))
@@ -205,6 +205,7 @@ def _(alt, pl):
         bars = base.mark_bar()
 
         labels = base.mark_text(
+            color="#767676",
             align="left",
             dx=5,
         ).encode(text=alt.Text("CancellationRate:Q", format=".1%"))
@@ -511,12 +512,12 @@ def _(alt, pl):
 
         positive_labels = (
             base.transform_filter(alt.datum.Coefficient >= 0)
-            .mark_text(align="left", dx=5)
+            .mark_text(color="#767676", align="left", dx=5)
             .encode(text=alt.Text("Coefficient:Q", format=".3f"))
         )
         negative_labels = (
             base.transform_filter(alt.datum.Coefficient < 0)
-            .mark_text(align="right", dx=-5)
+            .mark_text(color="#767676", align="right", dx=-5)
             .encode(text=alt.Text("Coefficient:Q", format=".3f"))
         )
 
@@ -613,6 +614,7 @@ def _(alt, pl):
         )
 
         labels = base.mark_text(
+            color="#767676",
             align="left",
             dx=5,
         ).encode(text=alt.Text("Importance:Q", format=number_format))
@@ -728,13 +730,13 @@ def _(mo, test_frame, train_frame):
 
 
 @app.cell
-def _(plot_null_count, train_frame):
-    plot_null_count(train_frame)
+def _(mo, plot_null_count, train_frame):
+    mo.ui.altair_chart(plot_null_count(train_frame), chart_selection=False, legend_selection=False)
 
 
 @app.cell
-def _(plot_correlation, train_frame):
-    plot_correlation(train_frame)
+def _(mo, plot_correlation, train_frame):
+    mo.ui.altair_chart(plot_correlation(train_frame), chart_selection=False, legend_selection=False)
 
 
 @app.cell
@@ -752,7 +754,11 @@ def _(cancellation_rate_choice, mo, plot_category_cancelations, train_frame):
     mo.hstack(
         [
             cancellation_rate_choice,
-            plot_category_cancelations(frame=train_frame, column=cancellation_rate_choice.value),
+            mo.ui.altair_chart(
+                plot_category_cancelations(frame=train_frame, column=cancellation_rate_choice.value),
+                chart_selection=False,
+                legend_selection=False,
+            ),
         ],
         widths=[1, 4],
         align="start",
@@ -782,7 +788,11 @@ def _(cat_distribution_choice, mo, plot_categorical_distribution, train_frame):
     mo.hstack(
         [
             cat_distribution_choice,
-            plot_categorical_distribution(frame=train_frame, column=cat_distribution_choice.value),
+            mo.ui.altair_chart(
+                plot_categorical_distribution(frame=train_frame, column=cat_distribution_choice.value),
+                chart_selection=False,
+                legend_selection=False,
+            ),
         ],
         widths=[1, 4],
         align="start",
@@ -813,7 +823,11 @@ def _(mo, num_distribution_choice, plot_numeric_distribution, train_frame):
     mo.hstack(
         [
             num_distribution_choice,
-            plot_numeric_distribution(frame=train_frame, column=num_distribution_choice.value),
+            mo.ui.altair_chart(
+                plot_numeric_distribution(frame=train_frame, column=num_distribution_choice.value),
+                chart_selection=False,
+                legend_selection=False,
+            ),
         ],
         widths=[1, 4],
         align="start",
@@ -953,11 +967,6 @@ def _(ensemble_params):
 
 
 @app.cell
-def _(ensemble_models):
-    ensemble_models
-
-
-@app.cell
 def _(ensemble_models, mo):
     ensemble_model_choice = mo.ui.radio(
         options=ensemble_models,
@@ -1006,8 +1015,8 @@ async def _(load_ensemble_lr_coefs):
 
 
 @app.cell
-def _(coef_frame, plot_ensemble_coefficients):
-    plot_ensemble_coefficients(coef_frame)
+def _(coef_frame, mo, plot_ensemble_coefficients):
+    mo.ui.altair_chart(plot_ensemble_coefficients(coef_frame), chart_selection=False, legend_selection=False)
 
 
 @app.cell
@@ -1037,7 +1046,11 @@ def _(importance_frame, importance_type_choice, mo, plot_ensemble_importances):
     mo.hstack(
         [
             importance_type_choice,
-            plot_ensemble_importances(frame=importance_frame, importance_type=importance_type_choice.value),
+            mo.ui.altair_chart(
+                plot_ensemble_importances(frame=importance_frame, importance_type=importance_type_choice.value),
+                chart_selection=False,
+                legend_selection=False,
+            ),
         ],
         widths=[1, 4],
         align="start",
