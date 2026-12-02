@@ -670,8 +670,10 @@ def _(mo):
     challenge](https://www.kaggle.com/competitions/lakeside-booking-cancellations/overview). Entrants are given
     synthetic tabular data with the goal of predicting which bookings will be canceled. Each row in the dataset
     represents one room within a reservation. The competition is scored on accuracy. This brief notebook contains:
-    - 🔎 An overview of my approach to the competition
-    - 📊 Visuals for exploratory data analysis and model inspection
+    - 🔎 An overview of the provided data
+    - 📊 Visuals for exploratory data analysis
+    - 📚 Model hyperparameter inspection
+    - 👥 Ensemble methodology
 
     This notebook and site were created using [marimo](https://marimo.io/).
     """)
@@ -679,16 +681,7 @@ def _(mo):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
-    ## Index
-
-    - [About the Data](#1-about-the-data)
-    - [Exploratory Data Analysis](#2-exploratory-data-analysis)
-    - [Modeling Approaches](#3-modeling-approaches)
-        - [Component Models](#component-models)
-        - [Ensemble Models](#ensemble-models)
-    ---
-    """)
+    mo.outline(label="Index")
 
 
 @app.cell(hide_code=True)
@@ -728,6 +721,19 @@ def _(mo, test_frame, train_frame):
     The training dataset contains {len(train_frame)} rows. The test dataset contains {len(test_frame)} rows. I do
     all of my exploratory analysis on the training set alone. Competitors often analyze the test set in these
     competitions, but I wanted to treat it as unseen data.
+
+    I engineer a number of new features, including:
+
+    - Arrival season and sine/cosine encodings of the arrival month
+    - Per-person metrics for bookings where multiple guests share a room
+    - Total room costs and guest-night counts
+    - Missing-value indicators
+    - Indicators of prior stays and cancellations
+    - Summaries across rooms in the same reservation
+    - Room-rate and lead-time differences from reservation means
+    - Room-rate and lead-time differences from medians within category groupings
+
+    These transformations are defined in `engineer.py` and `transformers.py`.
     """)
 
 
@@ -843,24 +849,6 @@ def _(mo, num_distribution_choice, plot_numeric_distribution, train_frame):
         widths=[1, 4],
         align="start",
     )
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    I engineer a number of new features, including:
-
-    - Arrival season and sine/cosine encodings of the arrival month
-    - Per-person metrics for bookings where multiple guests share a room
-    - Total room costs and guest-night counts
-    - Missing-value indicators
-    - Indicators of prior stays and cancellations
-    - Summaries across rooms in the same reservation
-    - Room-rate and lead-time differences from reservation means
-    - Room-rate and lead-time differences from medians within category groupings
-
-    These transformations are defined in `engineer.py` and `transformers.py`.
-    """)
 
 
 @app.cell(hide_code=True)
@@ -1023,6 +1011,14 @@ def _(mo):
     """)
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Logistic Regression
+    ---
+    """)
+
+
 @app.cell
 async def _(load_ensemble_lr_coefs):
     coef_frame = await load_ensemble_lr_coefs()
@@ -1042,6 +1038,14 @@ def _(plot_shap_values):
 @app.cell
 def _(plot_shap_values):
     plot_shap_values(model="ensemble_lr", plot_type="bar")
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### XGBoost
+    ---
+    """)
 
 
 @app.cell
