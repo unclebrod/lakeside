@@ -1067,10 +1067,5 @@ def _(plot_shap_values):
     plot_shap_values(model="ensemble_xgb", plot_type="bar")
 
 
-@app.cell
-def _():
-    return
-
-
 if __name__ == "__main__":
     app.run()
