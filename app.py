@@ -1,4 +1,5 @@
 # /// script
+# requires-python = ">=3.13"
 # dependencies = ["marimo>=0.26.0", "altair>=6", "polars"]
 # ///
 
