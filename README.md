@@ -24,6 +24,7 @@ At the top level, `main.py` is the entry point for running commands. `cli.py` ex
 | tune | Run an Optuna study for the selected (non-ensemble) model to determine hyperparameters |
 | predict-oof | Generate nested out-of-fold probabilities for use with ensemble tuning |
 | tune-ensemble | Run tuning for the selected ensemble model |
+| export | Move files into `public` directory for marimo site |
 
 `app.py` is a `marimo` script used to create the [website](https://www.unclebrod.github.io/lakeside).
 

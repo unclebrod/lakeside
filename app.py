@@ -1,3 +1,7 @@
+# /// script
+# dependencies = ["marimo>=0.26.0", "altair>=6", "polars"]
+# ///
+
 import marimo
 
 __generated_with = "0.26.0"
@@ -6,31 +10,22 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
+    import json
+    import sys
+    from pathlib import Path
     from typing import Any
 
     import altair as alt
     import marimo as mo
     import polars as pl
 
-    from lakeside.loading import load_test, load_train
-    from lakeside.models.registry import ENSEMBLE_TRAINER_MAP, MODEL_TRAINER_MAP
-    from lakeside.paths import OUTPUT_DIR
-
-    return (
-        Any,
-        ENSEMBLE_TRAINER_MAP,
-        MODEL_TRAINER_MAP,
-        OUTPUT_DIR,
-        alt,
-        load_test,
-        load_train,
-        mo,
-        pl,
-    )
+    public_location = mo.notebook_location() / "public"
+    return Any, Path, alt, json, mo, pl, public_location, sys
 
 
 @app.cell
 def _(alt):
+    alt.data_transformers.disable_max_rows()
     alt.renderers.set_embed_options(theme="fivethirtyeight")  # fmt: skip
 
 
@@ -430,27 +425,59 @@ def _(alt, pl):
 
 
 @app.cell
-def _(Any, MODEL_TRAINER_MAP):
+def _(Any, Path, json, pl, public_location, sys):
+    async def load_public_bytes(filename: str) -> bytes:
+        """Read a published resource from the local directory or its browser URL."""
+        location = str(public_location / filename)
+        if sys.platform == "emscripten":
+            from pyodide.http import pyfetch
+
+            response = await pyfetch(location)
+            if not response.ok:
+                raise ValueError(f"Could not load {location}: HTTP {response.status}")
+            return await response.bytes()
+        return Path(location).read_bytes()
+
+    async def load_public_json(filename: str) -> dict[str, Any]:
+        """Decode a published parameter JSON file."""
+        return json.loads(await load_public_bytes(filename))
+
+    async def load_public_csv(filename: str) -> pl.DataFrame:
+        """Read a published CSV into a Polars frame."""
+        return pl.read_csv(await load_public_bytes(filename))
+
+    return load_public_csv, load_public_json
+
+
+@app.cell
+async def _(load_public_json):
+    model_params = await load_public_json("model_params.json")
+    ensemble_params = await load_public_json("ensemble_params.json")
+    return ensemble_params, model_params
+
+
+@app.cell
+def _(Any, model_params):
     def load_best_params(model: str) -> dict[str, Any]:
-        trainer = MODEL_TRAINER_MAP[model]
-        return trainer().load_best_params()
+        """Return the published best parameters for a component model."""
+        return model_params[model]
 
     return (load_best_params,)
 
 
 @app.cell
-def _(Any, ENSEMBLE_TRAINER_MAP):
+def _(Any, ensemble_params):
     def load_best_ensemble_params(model: str) -> dict[str, Any]:
-        trainer = ENSEMBLE_TRAINER_MAP[model]
-        return trainer().load_best_params()
+        """Return the published best parameters for an ensemble model."""
+        return ensemble_params[model]
 
     return (load_best_ensemble_params,)
 
 
 @app.cell
-def _(OUTPUT_DIR, pl):
-    def load_ensemble_lr_coefs() -> pl.DataFrame:
-        return pl.read_csv(OUTPUT_DIR / "ensemble_lr/coefficients.csv")
+def _(load_public_csv, pl):
+    async def load_ensemble_lr_coefs() -> pl.DataFrame:
+        return await load_public_csv("ensemble_lr/coefficients.csv")
 
     return (load_ensemble_lr_coefs,)
 
@@ -521,17 +548,17 @@ def _(alt, pl):
 
 
 @app.cell
-def _(OUTPUT_DIR, mo):
+def _(mo, public_location):
     def plot_shap_values(model: str, plot_type: str) -> None:
-        return mo.image(src=OUTPUT_DIR / model / f"{plot_type}.png")
+        return mo.image(src=str(public_location / model / f"{plot_type}.png"))
 
     return (plot_shap_values,)
 
 
 @app.cell
-def _(OUTPUT_DIR, pl):
-    def load_ensemble_xgb_importances() -> pl.DataFrame:
-        return pl.read_csv(OUTPUT_DIR / "ensemble_xgb/feature_importances.csv")
+def _(load_public_csv, pl):
+    async def load_ensemble_xgb_importances() -> pl.DataFrame:
+        return await load_public_csv("ensemble_xgb/feature_importances.csv")
 
     return (load_ensemble_xgb_importances,)
 
@@ -618,9 +645,9 @@ def _(alt, pl):
 
 
 @app.cell
-def _(load_test, load_train):
-    train_frame = load_train()
-    test_frame = load_test()
+async def _(load_public_csv):
+    train_frame = await load_public_csv("train.csv")
+    test_frame = await load_public_csv("test.csv")
     return test_frame, train_frame
 
 
@@ -859,8 +886,8 @@ def _(mo):
 
 
 @app.cell
-def _(MODEL_TRAINER_MAP):
-    models = list(MODEL_TRAINER_MAP)
+def _(model_params):
+    models = list(model_params)
     return (models,)
 
 
@@ -919,8 +946,8 @@ def _(mo):
 
 
 @app.cell
-def _(ENSEMBLE_TRAINER_MAP):
-    ensemble_models = list(ENSEMBLE_TRAINER_MAP.keys())
+def _(ensemble_params):
+    ensemble_models = list(ensemble_params)
     return (ensemble_models,)
 
 
@@ -972,8 +999,8 @@ def _(mo):
 
 
 @app.cell
-def _(load_ensemble_lr_coefs):
-    coef_frame = load_ensemble_lr_coefs()
+async def _(load_ensemble_lr_coefs):
+    coef_frame = await load_ensemble_lr_coefs()
     return (coef_frame,)
 
 
@@ -993,8 +1020,8 @@ def _(plot_shap_values):
 
 
 @app.cell
-def _(load_ensemble_xgb_importances):
-    importance_frame = load_ensemble_xgb_importances()
+async def _(load_ensemble_xgb_importances):
+    importance_frame = await load_ensemble_xgb_importances()
     return (importance_frame,)
 
 

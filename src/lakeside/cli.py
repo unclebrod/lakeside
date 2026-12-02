@@ -4,6 +4,7 @@ from typing import Annotated
 
 from cyclopts import App, Parameter
 
+from lakeside.export import run_export
 from lakeside.predict import run_predict
 from lakeside.predict_oof import run_predict_oof
 from lakeside.tune import run_tune
@@ -87,3 +88,9 @@ def tune_ensemble(
         run_name=run_name,
         show_plots=show_plots,
     )
+
+
+@app.command
+def export() -> None:
+    """Prepare data, parameters, and plots for the published Marimo site."""
+    run_export()
