@@ -1,3 +1,5 @@
+"""Tune ensemble classifiers using saved nested out-of-fold predictions."""
+
 import json
 import logging
 from dataclasses import dataclass
@@ -26,39 +28,36 @@ logger = logging.getLogger(__name__)
 
 @dataclass(slots=True, kw_only=True)
 class EnsembleSplit:
+    """Hold ensemble training and evaluation frames for one outer fold."""
+
     train: pl.DataFrame
     test: pl.DataFrame
 
 
 ENSEMBLE_TUNE_CONFIG_MAP: dict[EnsembleModelType, TuneConfig] = {
     "ensemble_lr": TuneConfig(
-        # best tuned loss - 0.8261222681630243
         include_val=False,
         params_func=ensemble_lr_params,
         optuna_n_jobs=1,
     ),
     "ensemble_lr_poly": TuneConfig(
-        # best tuned loss - 0.8256792675723568
         include_val=False,
         params_func=ensemble_lr_poly_params,
         optuna_n_jobs=1,
     ),
     "ensemble_mean": TuneConfig(
-        # best tuned loss - 0.8128322504430006
         include_val=False,
         params_func=ensemble_mean_params,
         optuna_n_jobs=1,
     ),
-    "ensemble_xgb": TuneConfig(
-        # best tuned loss - 0.8265652687536916
-        include_val=False,
-        params_func=ensemble_xgb_params,
-        optuna_n_jobs=1,
-    ),
     "ensemble_voting": TuneConfig(
-        # best tuned loss - 0.8174837566450088
         include_val=False,
         params_func=ensemble_voting_params,
+        optuna_n_jobs=1,
+    ),
+    "ensemble_xgb": TuneConfig(
+        include_val=False,
+        params_func=ensemble_xgb_params,
         optuna_n_jobs=1,
     ),
 }
@@ -74,7 +73,7 @@ def run_tune_ensemble(
     load_if_exists: bool = True,
     show_plots: bool = True,
 ):
-    """Run the ensemble of OOF predictions."""
+    """Tune an ensemble classifier on saved nested out-of-fold predictions."""
     if study_name is not None and model not in study_name:
         raise ValueError(f"Study name '{study_name}' must include the model name '{model}'")
 
@@ -128,11 +127,8 @@ def run_tune_ensemble(
     )
 
     best_params = dict(study.best_params)
-    # best_threshold = study.best_params.pop("threshold")
     with (study_dir / "best_params.json").open("w", encoding="utf-8") as f:
         json.dump(best_params, f, indent=4)
-    # with (study_dir / "best_threshold.json").open("w", encoding="utf-8") as f:
-    #     json.dump({"threshold": best_threshold}, f, indent=4)
 
     if show_plots:
         # Objective value over successive trials
@@ -158,7 +154,6 @@ def objective(
     """Objective function for Optuna to optimize the ensemble accuracy."""
     tune_config = ENSEMBLE_TUNE_CONFIG_MAP[model]
     trial_params = tune_config.params_func(trial, seed)
-    # threshold = trial.suggest_float("threshold", 0.25, 0.75)
 
     fold_outputs: list[pl.DataFrame] = []
     for fold, split in enumerate(ensemble_splits):
@@ -173,7 +168,7 @@ def objective(
         trainer.fit(X_train, y_train)
 
         probabilities = trainer.predict_proba(X_test)[:, 1]
-        predictions = (probabilities > 0.5).astype(int)  # consider threshold tuning
+        predictions = (probabilities > 0.5).astype(int)
 
         fold_outputs.append(
             pl.DataFrame(

@@ -21,7 +21,7 @@ def save_ensemble_lr_inference(
     frame: pl.DataFrame,
     save_dir: Path,
 ) -> None:
-    """Run inference for a logistic regression ensemble model."""
+    """Save logistic regression ensemble coefficients and SHAP plots."""
     pipeline = trainer.pipeline
     preprocessor = pipeline[:-1]
     model = pipeline.named_steps["model"]
@@ -59,7 +59,7 @@ def save_ensemble_xgb_inference(
     frame: pl.DataFrame,
     save_dir: Path,
 ) -> None:
-    """Run inference for an XGBoost ensemble model."""
+    """Save XGBoost ensemble feature importances and SHAP plots."""
     pipeline = trainer.pipeline
     preprocessor = pipeline[:-1]
     model = pipeline.named_steps["model"]
@@ -107,7 +107,7 @@ def save_shap_plots(
     values: shap.Explanation,
     max_display: int = 20,
 ) -> None:
-    """Save shap plots."""
+    """Save SHAP beeswarm and bar plots as PNG files."""
     shap.plots.beeswarm(values, max_display=max_display, show=False)
     fig = plt.gcf()
     fig.savefig(save_dir / "beeswarm.png", dpi=200, bbox_inches="tight", transparent=False)

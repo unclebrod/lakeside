@@ -75,9 +75,9 @@ MODEL_TRAINER_MAP: dict[ModelType, type[Trainer]] = {
 }
 
 ENSEMBLE_TRAINER_MAP: dict[EnsembleModelType, type[Trainer]] = {
-    "ensemble_mean": EnsembleMeanTrainer,
     "ensemble_lr": EnsembleLRTrainer,
     "ensemble_lr_poly": EnsembleLRPolyTrainer,
+    "ensemble_mean": EnsembleMeanTrainer,
     "ensemble_voting": EnsembleVotingTrainer,
     "ensemble_xgb": EnsembleXGBTrainer,
 }

@@ -14,9 +14,10 @@ from lakeside.types import ModelType
 
 
 class VotingClassifier(ClassifierMixin, BaseEstimator):
-    """Classifer that takes all features and lets the majority win."""
+    """Classifier that takes all features and lets the majority win."""
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> Self:
+        """Record target classes and input feature count, then return this classifier."""
         if y is None:
             raise ValueError("`y` cannot be None")
 
@@ -25,10 +26,12 @@ class VotingClassifier(ClassifierMixin, BaseEstimator):
         return self
 
     def predict_proba(self, X: pl.DataFrame) -> np.ndarray:
+        """Return class vote fractions across component models."""
         positive = (X.to_numpy() > 0.5).mean(axis=1)
         return np.column_stack([1 - positive, positive])
 
     def predict(self, X: pl.DataFrame) -> np.ndarray:
+        """Predict cancellation when the positive vote fraction exceeds 0.5."""
         return (self.predict_proba(X)[:, 1] > 0.5).astype(int)
 
 
@@ -49,6 +52,6 @@ class EnsembleVotingTrainer(Trainer):
 
 
 def ensemble_voting_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
-    """Suggest Optuna parameters for AdaBoost."""
+    """Return the empty parameter space for the voting ensemble."""
     _, _ = trial, seed
     return {}

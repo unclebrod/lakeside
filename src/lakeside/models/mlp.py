@@ -175,7 +175,7 @@ class MLPTrainer(Trainer):
     pipeline_template: ClassVar[Pipeline] = MLP_PIPELINE
 
     def set_params(self, params: dict[str, Any]) -> Self:
-        """Suggest Optuna parameters for multilayer perceptron classification."""
+        """Normalize saved epoch and layer settings, apply parameters, and return this trainer."""
         params = dict(params)
         if "best_epoch" in params:
             params["max_iter"] = int(params.pop("best_epoch"))

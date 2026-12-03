@@ -1,4 +1,4 @@
-"""Expose prediction and hyperparameter tuning commands for booking classifiers."""
+"""Expose prediction, tuning, nested OOF generation, and notebook asset export commands."""
 
 from typing import Annotated
 

@@ -3,6 +3,8 @@
 # dependencies = ["marimo>=0.26.0", "altair>=6", "polars", "numpy"]
 # ///
 
+"""Explore booking data, modeling approaches, and saved ensemble explanations."""
+
 import marimo
 
 __generated_with = "0.26.0"
@@ -32,6 +34,7 @@ def _(alt):
 @app.cell
 def _(alt, pl):
     def plot_null_count(frame: pl.DataFrame) -> alt.LayerChart:
+        """Plot column missing-value percentages from highest to lowest."""
         source = (
             frame.null_count()
             .unpivot(variable_name="Column", value_name="NullCount")
@@ -479,6 +482,7 @@ def _(Any, ensemble_params):
 @app.cell
 def _(load_public_csv, pl):
     async def load_ensemble_lr_coefs() -> pl.DataFrame:
+        """Load the published logistic regression ensemble coefficients."""
         return await load_public_csv("ensemble_lr/coefficients.csv")
 
     return (load_ensemble_lr_coefs,)
@@ -551,7 +555,8 @@ def _(alt, pl):
 
 @app.cell
 def _(mo, public_location):
-    def plot_shap_values(model: str, plot_type: str) -> None:
+    def plot_shap_values(model: str, plot_type: str) -> mo.Html:
+        """Display a published SHAP plot for the selected ensemble."""
         return mo.image(src=str(public_location / model / f"{plot_type}.png"))
 
     return (plot_shap_values,)
@@ -560,6 +565,7 @@ def _(mo, public_location):
 @app.cell
 def _(load_public_csv, pl):
     async def load_ensemble_xgb_importances() -> pl.DataFrame:
+        """Load the published XGBoost ensemble feature importances."""
         return await load_public_csv("ensemble_xgb/feature_importances.csv")
 
     return (load_ensemble_xgb_importances,)
@@ -742,7 +748,8 @@ def _(mo):
     mo.md(r"""
     # 2. Exploratory Data Analysis
     ---
-    Visuals to explore data missingness, distributions of features, and relationships between the features and the target variable.
+    Visuals to explore data missingness, distributions of features, and relationships between the features and the
+    target variable.
     """)
 
 

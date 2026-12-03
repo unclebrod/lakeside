@@ -1,4 +1,4 @@
-"""main.py"""
+"""Run the Lakeside command-line interface with configured console logging."""
 
 from lakeside.cli import app
 from lakeside.log import configure_logging

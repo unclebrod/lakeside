@@ -14,9 +14,10 @@ from lakeside.types import ModelType
 
 
 class MeanClassifier(ClassifierMixin, BaseEstimator):
-    """Classifer that takes all features and averages them to make predictions."""
+    """Classifier that takes all features and averages them to make predictions."""
 
     def fit(self, X: pl.DataFrame, y: pl.Series | None = None) -> Self:
+        """Record target classes and input feature count, then return this classifier."""
         if y is None:
             raise ValueError("`y` cannot be None")
 
@@ -25,10 +26,12 @@ class MeanClassifier(ClassifierMixin, BaseEstimator):
         return self
 
     def predict_proba(self, X: pl.DataFrame) -> np.ndarray:
+        """Return class probabilities averaged across component models."""
         positive = X.to_numpy().mean(axis=1)
         return np.column_stack([1 - positive, positive])
 
     def predict(self, X: pl.DataFrame) -> np.ndarray:
+        """Predict cancellation when the mean probability exceeds 0.5."""
         return (self.predict_proba(X)[:, 1] > 0.5).astype(int)
 
 
@@ -49,6 +52,6 @@ class EnsembleMeanTrainer(Trainer):
 
 
 def ensemble_mean_params(trial: BaseTrial, seed: int) -> dict[str, Any]:
-    """Suggest Optuna parameters for AdaBoost."""
+    """Return the empty parameter space for the mean ensemble."""
     _, _ = trial, seed
     return {}
